@@ -80,10 +80,43 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-
 .cs-note{margin:6px 16px 0;font-size:12px;color:var(--muted)}
 .cs-note a{color:var(--muted)}
 .skel{background:linear-gradient(90deg,var(--panel),color-mix(in srgb,var(--fg) 6%,var(--panel)),var(--panel));background-size:200% 100%;border-radius:18px;height:150px;border:1px solid var(--line)}
+[hidden]{display:none!important}
+.trava{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom))}
+.trava-box{width:100%;max-width:380px}
+.trava-box .cs-title{font-size:32px}
+.trava-box .cs-sub{font-size:15px;margin-bottom:22px}
+.senha{width:100%;height:54px;border-radius:15px;border:1.5px solid var(--line);background:var(--panel);padding:0 16px;font:inherit;font-size:18px;color:var(--fg);-webkit-appearance:none;appearance:none}
+.senha:focus{outline:2px solid var(--fg);outline-offset:1px}
+.trava-lab{margin:18px 0 6px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.codigo{padding:12px 13px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all;user-select:all;-webkit-user-select:all;min-height:60px}
+.fp{margin:8px 0 0;font-size:14px;color:var(--muted)}
+.fp b{color:var(--fg);letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.entrar{display:flex;align-items:center;justify-content:center;width:100%;margin-top:12px;height:52px;border-radius:26px;border:0;background:var(--fg);color:var(--bg);font:inherit;font-weight:700;font-size:17px;cursor:pointer;text-decoration:none}
+.entrar:disabled{opacity:.45;cursor:default}
+.entrar.sec{background:var(--panel);color:var(--fg);border:1.5px solid var(--line)}
+.trava-msg{min-height:22px;margin:14px 0 0;font-size:14px;color:var(--muted)}
+.trava-msg.bad{color:var(--bad);font-weight:600}
+.trava-msg.ok{color:var(--ok);font-weight:600}
 @media (prefers-reduced-motion:no-preference){.chip,.ref{transition:background .15s,color .15s}.skel{animation:sk 1.4s linear infinite}@keyframes sk{from{background-position:200% 0}to{background-position:-200% 0}}}
 </style>
 </head>
 <body>
+<section class="trava" id="trava" hidden aria-labelledby="trava-t">
+  <div class="trava-box">
+    <h1 class="cs-title" id="trava-t">Consulta de calçados</h1>
+    <p class="cs-sub" id="travasub">Este aparelho ainda não tem permissão para ver o estoque.</p>
+    <label class="trava-lab" for="nome" style="display:block;margin-top:0">Seu nome</label>
+    <input class="senha" id="nome" type="text" autocomplete="name" autocapitalize="words" placeholder="Ex.: Maria" maxlength="40">
+    <p class="trava-lab">Código deste aparelho</p>
+    <div class="codigo" id="codigo" aria-live="polite">Gerando…</div>
+    <p class="fp">Confirmação: <b id="fp">—</b></p>
+    <button class="entrar" id="copiar" type="button" disabled>Copiar mensagem para quem libera</button>
+    <a class="entrar sec" id="zap" href="#" target="_blank" rel="noopener" hidden>Enviar pelo WhatsApp</a>
+    <button class="entrar sec" id="verificar" type="button">Já liberaram? Verificar de novo</button>
+    <p class="trava-msg" id="travamsg" role="status"></p>
+    <p class="cs-note" style="margin:6px 0 0">iPhone: se você vai colocar o site na tela inicial, faça isso antes e peça o código abrindo pelo ícone. O Safari e o ícone guardam chaves separadas.</p>
+  </div>
+</section>
 <div class="cs" id="consulta">
   <header class="cs-head">
     <div>
@@ -115,16 +148,17 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-
     <span class="l">só 1 par</span>
     <span class="z">não tem</span>
   </div>
-  <p class="cs-note">Estoque do último relatório do sistema: vendas feitas depois dele não estão descontadas. <a href="atualizar.html">Atualizar estoque</a></p>
+  <p class="cs-note">Estoque do último relatório do sistema: vendas feitas depois dele não estão descontadas.</p>
   <noscript><p class="cs-note">Ative o JavaScript do navegador para usar a consulta.</p></noscript>
 </div>
 <script src="nucleo.js"></script>
+<script src="cripto.js"></script>
 <script>
 (function () {
   'use strict';
   var N = window.Nucleo;
   var SIZES = N.TAMANHOS;
-  var state = { q: '', size: null, modelos: null, data: null, carregadoEm: 0 };
+  var state = { q: '', size: null, modelos: null, data: null, carregadoEm: 0, env: null, ap: null, apId: null, liberado: false, verificou: false };
   var CORES = {PRETO:'#1d1d1f',CAFE:'#6a4328',MOGNO:'#7a3b2a',CONHAQUE:'#b9742c',MARROM:'#7b4b2a',MOCA:'#8a6a52',AREIA:'#d9c7a3',CREME:'#efe3c2',BRANCO:'#ffffff',GELO:'#e4edf1',SMOKE:'#8c9197',TAUPE:'#8b7d70',OCRE:'#c58b2b',CASTANHO:'#8a5a35',OSSO:'#e7dfca',BROWN:'#6e4a2e',RUST:'#a4452c','OFF WHITE':'#f1ede4'};
 
   function el(tag, cls, txt) {
@@ -269,6 +303,119 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-
     desenhar();
   }
 
+  var C = window.Cripto;
+  var soCodigo = location.hash === '#aparelho';
+
+  function trancado() { return !$('trava').hidden; }
+
+  function trancar(msg, ruim) {
+    var jaEstava = trancado();
+    $('trava').hidden = false;
+    $('consulta').hidden = true;
+    state.carregadoEm = Date.now();
+    state.modelos = null;
+    $('cards').replaceChildren();
+    $('pares').textContent = '—';
+    $('nmod').textContent = '—';
+    var m = $('travamsg');
+    if (msg !== undefined || !jaEstava) {
+      m.textContent = msg || '';
+      m.className = 'trava-msg' + (ruim ? ' bad' : '');
+    }
+  }
+
+  function destrancar() {
+    $('trava').hidden = true;
+    $('consulta').hidden = false;
+    $('travamsg').textContent = '';
+  }
+
+  function entrar(d) {
+    if (!d || !Array.isArray(d.estoque) || !Array.isArray(d.lista)) throw new Error('formato');
+    destrancar();
+    aplicar(d);
+  }
+
+  /* ---------- acesso por aparelho ---------- */
+  function mensagemPedido() {
+    var nome = $('nome').value.trim();
+    return (nome ? 'Aparelho de ' + nome : 'Aparelho') + ' para o estoque da Nórdi.\nCódigo: ' + state.ap.pub + '\nConfirmação: ' + state.apId.curto;
+  }
+
+  function atualizarPedido() {
+    if (!state.ap || !state.apId) return;
+    var z = $('zap');
+    z.hidden = false;
+    z.href = 'https://wa.me/?text=' + encodeURIComponent(mensagemPedido());
+  }
+
+  function mostrarCodigo(sub, msg, ruim) {
+    $('travasub').textContent = sub;
+    $('codigo').textContent = state.ap.pub;
+    $('fp').textContent = state.apId.curto;
+    $('copiar').disabled = false;
+    atualizarPedido();
+    trancar(msg, ruim);
+  }
+
+  function semSuporte() {
+    $('travasub').textContent = 'Este navegador ou endereço não permite liberar o acesso.';
+    $('codigo').textContent = '—';
+    $('fp').textContent = '—';
+    $('copiar').disabled = true;
+    $('zap').hidden = true;
+    trancar('Abra o site começando por https://, em uma aba normal (não privada).', true);
+  }
+
+  function copiarAntigo(t) {
+    var ta = document.createElement('textarea');
+    ta.value = t;
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
+  function semProtecaoMostrarCodigo() {
+    if (!C || !C.suportado() || !C.armazenamentoOk()) { semSuporte(); return Promise.resolve(); }
+    return C.meuAparelho().then(function (ap) {
+      state.ap = ap;
+      return C.identidade(ap.pub).then(function (id) {
+        state.apId = id;
+        mostrarCodigo('Mande este código para quem cuida do estoque. Quando o acesso for protegido, este aparelho já estará pronto.');
+      });
+    }, semSuporte);
+  }
+
+  /* dados.json protegido: este aparelho abre se estiver na lista de autorizados */
+  function abrirProtegido(env) {
+    state.env = env;
+    if (!C || !C.suportado() || !C.armazenamentoOk()) { semSuporte(); return Promise.resolve(); }
+    return C.meuAparelho().then(function (ap) {
+      state.ap = ap;
+      return C.abrirComoDispositivo(env, ap).then(function (r) {
+        state.apId = r.id;
+        if (r.autorizado) {
+          state.liberado = true;
+          state.verificou = false;
+          entrar(r.obj);
+          return;
+        }
+        var msg = '';
+        if (r.erro) msg = 'Não consegui abrir com a chave deste aparelho. Peça para liberarem de novo.';
+        else if (state.verificou) msg = 'Ainda não foi liberado. Avise quem cuida do estoque e verifique de novo depois.';
+        state.verificou = false;
+        mostrarCodigo(
+          soCodigo ? 'Mande este código para quem cuida do estoque.'
+            : (state.liberado ? 'O acesso deste aparelho foi removido.' : 'Este aparelho ainda não tem permissão para ver o estoque.'),
+          msg, !!msg);
+      });
+    }, semSuporte);
+  }
+
   function carregar() {
     var btn = $('recarregar');
     btn.disabled = true;
@@ -278,8 +425,9 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-
         return r.json();
       })
       .then(function (d) {
-        if (!d || !Array.isArray(d.estoque) || !Array.isArray(d.lista)) throw new Error('formato');
-        aplicar(d);
+        if (C && C.ehProtegido(d)) return abrirProtegido(d);
+        if (soCodigo) return semProtecaoMostrarCodigo();
+        entrar(d);
       })
       .catch(function () {
         if (state.modelos) {
@@ -308,8 +456,32 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-
     });
   });
   $('recarregar').addEventListener('click', carregar);
+
+  $('nome').addEventListener('input', atualizarPedido);
+  $('copiar').addEventListener('click', function () {
+    if (!state.ap || !state.apId) return;
+    var t = mensagemPedido();
+    var fim = function (ok) {
+      var m = $('travamsg');
+      m.className = 'trava-msg ' + (ok ? 'ok' : 'bad');
+      m.textContent = ok ? 'Mensagem copiada. Cole no WhatsApp e envie.' : 'Não consegui copiar. Toque no código para selecionar e copie à mão.';
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { fim(true); }, function () { fim(copiarAntigo(t)); });
+    else fim(copiarAntigo(t));
+  });
+  $('verificar').addEventListener('click', function () {
+    soCodigo = false;
+    state.verificou = true;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    var m = $('travamsg');
+    m.className = 'trava-msg';
+    m.textContent = 'Verificando…';
+    carregar();
+  });
+
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && Date.now() - state.carregadoEm > 5 * 60 * 1000) carregar();
+    var limite = trancado() ? 15 * 1000 : 5 * 60 * 1000;
+    if (document.visibilityState === 'visible' && Date.now() - state.carregadoEm > limite) carregar();
   });
   carregar();
 })();

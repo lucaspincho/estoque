@@ -38,6 +38,20 @@ input[type=date]{margin-top:6px;height:42px;border-radius:10px;border:1.5px soli
 button.p{margin-top:16px;height:48px;padding:0 22px;border-radius:24px;border:0;background:var(--fg);color:var(--bg);font:inherit;font-weight:700;font-size:16px;cursor:pointer}
 button.p:disabled{opacity:.35;cursor:not-allowed}
 button.s{height:36px;padding:0 14px;border-radius:18px;border:1.5px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+input[type=password],input[type=text].tx{margin-top:6px;height:44px;width:100%;max-width:340px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;font-weight:400;padding:0 12px}
+.opc{display:flex;gap:10px;align-items:flex-start;margin-top:12px;cursor:pointer;font-size:15px}
+.opc input{margin:3px 0 0;width:18px;height:18px;flex:0 0 auto}
+.opc small{display:block;color:var(--muted);font-weight:400;font-size:13px;margin-top:1px}
+.card h4{margin:16px 0 4px;font-size:14px}
+textarea.tx{margin-top:6px;width:100%;min-height:74px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;font-size:13px;font-weight:400;padding:8px 10px;resize:vertical}
+input[type=text].tx{max-width:260px}
+.ap{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.ap:first-child{border-top:0}
+.ap .n{flex:1 1 140px;min-width:0}
+.ap .n b{display:block}
+.ap .n span{font-size:12px;color:var(--muted);letter-spacing:.05em}
+button.s.perigo{border-color:var(--bad);color:var(--bad)}
+.lk{border:0;background:none;padding:0;color:var(--muted);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
 code{background:color-mix(in srgb,var(--fg) 8%,transparent);padding:1px 6px;border-radius:6px;font-size:.92em}
 ol.passos{padding-left:20px;margin:6px 0}
 ol.passos li{margin:4px 0}
@@ -48,7 +62,57 @@ ol.passos li{margin:4px 0}
 <main>
   <p class="mut"><a href="./" style="color:inherit">← Voltar para a consulta</a></p>
   <h1>Atualizar estoque</h1>
-  <p class="mut">Esta página lê os arquivos no seu próprio computador e cria o arquivo <code>dados.json</code>. Nada é enviado para lugar nenhum daqui.</p>
+  <p class="mut">Esta página lê os arquivos no seu próprio computador e cria o arquivo <code>dados.json</code>. Nada é enviado para lugar nenhum daqui. Quem publica o arquivo no site é só quem tem acesso ao GitHub.</p>
+
+  <div class="card" id="acesso">
+    <h3>Acesso ao site</h3>
+    <p class="mut" id="acessoStatus">Verificando o que está publicado…</p>
+
+    <div id="cadeado" hidden>
+      <p>O estoque publicado está protegido. Digite a <b>senha de administrador</b> (só sua) para continuar.</p>
+      <form id="fcadeado">
+        <input type="password" id="senhaAtual" autocomplete="current-password" autocapitalize="off" spellcheck="false" aria-label="Senha de administrador">
+        <button class="s" id="desbloquear" type="submit" style="margin-left:6px">Desbloquear</button>
+      </form>
+      <p class="bad" id="msgcadeado" role="alert"></p>
+      <p class="mut"><button class="lk" id="esqueci" type="button">Esqueci a senha de administrador</button></p>
+    </div>
+    <p class="warn" id="avisoesqueci" hidden>Sem a senha de administrador não consigo ler o estoque publicado. A lista de aparelhos autorizados foi mantida. Mande os dois arquivos (estoque e a planilha dos armários com a aba Lista) e escolha uma senha de administrador nova.</p>
+
+    <div id="config" hidden>
+      <div id="opcoesAcesso"></div>
+      <div id="blocoProtegido" hidden>
+        <h4>Senha de administrador</h4>
+        <div id="adminOk" hidden>
+          <p class="ok" style="margin:4px 0">Definida. Só você a conhece e só você precisa dela, para abrir esta página.
+            <button class="lk" id="trocarAdmin" type="button" style="margin-left:6px">Trocar</button></p>
+        </div>
+        <div id="adminNova" hidden>
+          <p class="mut" style="margin:4px 0">Só você usa esta senha. Os vendedores não precisam de senha: cada aparelho deles é autorizado abaixo.</p>
+          <label class="campo" for="sn1">Senha de administrador<br><input type="password" id="sn1" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>
+          <label class="campo" for="sn2">Repita a senha<br><input type="password" id="sn2" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>
+          <label class="mut" style="display:block;margin-top:10px"><input type="checkbox" id="vsenha"> Mostrar a senha</label>
+          <p class="mut">No mínimo 10 caracteres. Três ou quatro palavras soltas com um número são fáceis de lembrar e difíceis de adivinhar. Guarde-a: sem ela você não consegue ler o estoque publicado.</p>
+          <p><button class="lk" id="cancelarAdmin" type="button" hidden>Cancelar a troca</button></p>
+        </div>
+
+        <h4>Aparelhos autorizados</h4>
+        <div id="listaAparelhos"></div>
+        <div id="novoAparelho">
+          <label class="campo" for="apCodigo">Mensagem do vendedor, com o código do aparelho
+            <textarea class="tx" id="apCodigo" spellcheck="false" placeholder="Cole aqui a mensagem que o vendedor mandou pelo WhatsApp"></textarea></label>
+          <label class="campo" for="apNome">Nome da pessoa e do aparelho
+            <br><input type="text" class="tx" id="apNome" maxlength="40" placeholder="Ex.: Maria, celular" autocomplete="off"></label>
+          <p class="mut" style="margin:4px 0">O nome aparece no arquivo público: use só o primeiro nome.</p>
+          <button class="s" id="apAdd" type="button" style="margin-top:8px">Autorizar este aparelho</button>
+          <p class="mut" id="apMsg" role="status"></p>
+        </div>
+      </div>
+      <p id="avisoAcesso" class="mut"></p>
+      <p><button class="s" id="baixarAcesso" type="button" hidden>Baixar só com esta mudança de acesso (mantém o estoque atual)</button></p>
+      <p class="mut" id="msgAcesso"></p>
+    </div>
+  </div>
 
   <div class="passo"><b>1</b><div style="flex:1">
     <h2>Escolha os arquivos</h2>
@@ -68,6 +132,7 @@ ol.passos li{margin:4px 0}
 
   <div class="passo" id="p3" hidden><b>3</b><div style="flex:1">
     <h2>Baixe o arquivo</h2>
+    <p class="mut">As regras de acesso (quem pode ver) estão no cartão "Acesso ao site", lá em cima.</p>
     <button class="p" id="baixar" type="button" disabled>Baixar dados.json</button>
     <p class="mut" id="msgbaixar"></p>
   </div></div>
@@ -78,6 +143,7 @@ ol.passos li{margin:4px 0}
       <li>Abra o repositório do site no GitHub.</li>
       <li>Clique em <b>Add file → Upload files</b> e solte o <code>dados.json</code> que você baixou. Ele substitui o antigo, desde que tenha exatamente esse nome.</li>
       <li>Clique em <b>Commit changes</b>. Em 1 ou 2 minutos o site mostra o estoque novo.</li>
+      <li>Abra o site num aparelho autorizado e confira: o estoque deve abrir sozinho. Num aparelho que não está na lista, aparece só o código do aparelho.</li>
     </ol>
   </div></div>
 
@@ -85,11 +151,14 @@ ol.passos li{margin:4px 0}
 </main>
 <script src="xlsx.full.min.js"></script>
 <script src="nucleo.js"></script>
+<script src="cripto.js"></script>
 <script>
 (function () {
   'use strict';
   var N = window.Nucleo;
-  var estado = { estoqueLinhas: null, listaLinhas: null, origemEstoque: '', origemLista: '', colunaProduto: '', colunaQtd: '', dataPlanilha: null, anterior: null, avisosLeitura: [], apelidos: {} };
+  var C = window.Cripto;
+  var estado = { estoqueLinhas: null, listaLinhas: null, origemEstoque: '', origemLista: '', colunaProduto: '', colunaQtd: '', dataPlanilha: null, anterior: null, avisosLeitura: [], apelidos: {},
+    env: null, protegidoAntes: false, publicadoExiste: false, admin: null, trocandoAdmin: false, aparelhos: [], nPublicados: 0, esqueci: false, bloqueio: false };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
@@ -355,8 +424,242 @@ ol.passos li{margin:4px 0}
     var dataIni = estado.estoqueLinhas ? (estado.dataPlanilha || hojeISO()) : (ant && ant.data ? ant.data : hojeISO());
     if (!$('data').value || estado.dataMudouArquivo) { $('data').value = dataIni; estado.dataMudouArquivo = false; }
     $('p2').hidden = false; $('p3').hidden = false; $('p4').hidden = false;
-    $('baixar').disabled = bloqueio;
+    estado.bloqueio = bloqueio;
     $('msgbaixar').textContent = '';
+    atualizarBaixar();
+  }
+
+  /* ---------- acesso ---------- */
+  function suporteCripto() { return !!(C && C.suportado()); }
+  function bloqueadoPorSenha() { return estado.protegidoAntes && !estado.admin && !estado.esqueci; }
+  function adminNovaAtiva() { return !estado.admin || estado.trocandoAdmin; }
+  function modoAcesso() {
+    var r = document.querySelector('input[name=modoacesso]:checked');
+    return r ? r.value : '';
+  }
+  function curtoDe(id) { return (id.slice(0, 4) + '-' + id.slice(4, 8)).toUpperCase(); }
+
+  function opcoesAcesso() {
+    if (!suporteCripto()) {
+      return [{ v: 'nenhuma', t: 'Sem proteção', d: 'Neste endereço o navegador não permite proteger. Abra esta página começando por https:// para poder proteger o estoque.' }];
+    }
+    return [
+      { v: 'aparelhos', t: 'Só aparelhos autorizados', d: 'Cada celular ou computador precisa ser autorizado por você, um a um. Os vendedores não têm senha.' },
+      { v: 'nenhuma', t: 'Sem proteção', d: 'Qualquer pessoa com o endereço do site vê o estoque.' }
+    ];
+  }
+
+  function montarOpcoesAcesso(zerar) {
+    var box = $('opcoesAcesso');
+    var atual = zerar ? '' : modoAcesso();
+    var ops = opcoesAcesso();
+    var sel = ops[0].v;
+    ops.forEach(function (o) { if (o.v === atual) sel = atual; });
+    box.replaceChildren();
+    ops.forEach(function (o) {
+      var l = el('label', 'opc');
+      var r = document.createElement('input');
+      r.type = 'radio'; r.name = 'modoacesso'; r.value = o.v; r.checked = (o.v === sel);
+      r.addEventListener('change', aoMudarModo);
+      l.appendChild(r);
+      var t = el('span');
+      t.appendChild(el('b', '', o.t));
+      t.appendChild(el('small', '', o.d));
+      l.appendChild(t);
+      box.appendChild(l);
+    });
+    aoMudarModo();
+  }
+
+  function aoMudarModo() {
+    $('blocoProtegido').hidden = modoAcesso() !== 'aparelhos';
+    renderAdmin();
+    renderAparelhos();
+    atualizarBaixar();
+  }
+
+  function renderAdmin() {
+    var nova = adminNovaAtiva();
+    $('adminOk').hidden = nova;
+    $('adminNova').hidden = !nova;
+    $('cancelarAdmin').hidden = !(estado.admin && estado.trocandoAdmin);
+  }
+
+  function checarNova() {
+    var a = C.limpaSenha($('sn1').value), b = C.limpaSenha($('sn2').value);
+    if (a.length < 10) return { ok: false, msg: a.length ? 'Senha de administrador: faltam ' + (10 - a.length) + ' caracteres (mínimo 10).' : 'Escolha uma senha de administrador com no mínimo 10 caracteres.' };
+    if (/^(.)\1+$/.test(a)) return { ok: false, msg: 'Essa senha é muito previsível. Misture palavras e números.' };
+    if (!b) return { ok: false, msg: 'Repita a senha de administrador no campo de baixo.' };
+    if (a !== b) return { ok: false, msg: 'As duas senhas de administrador não são iguais.' };
+    return { ok: true, msg: 'Senha de administrador aceita.' };
+  }
+
+  function acessoOk() {
+    var m = modoAcesso();
+    if (m === 'nenhuma') return true;
+    if (m !== 'aparelhos' || !suporteCripto()) return false;
+    return adminNovaAtiva() ? checarNova().ok : true;
+  }
+
+  function textoStatus() {
+    if (!estado.publicadoExiste) return 'Ainda não consegui ler nenhum estoque publicado.';
+    if (estado.protegidoAntes) {
+      var n = estado.nPublicados;
+      return 'Publicado agora: protegido, com ' + n + (n === 1 ? ' aparelho autorizado.' : ' aparelhos autorizados.');
+    }
+    return 'Publicado agora: sem proteção. Qualquer pessoa com o endereço do site vê o estoque.';
+  }
+
+  function renderAparelhos() {
+    var box = $('listaAparelhos');
+    box.replaceChildren();
+    if (!estado.aparelhos.length) {
+      box.appendChild(el('p', 'warn', 'Nenhum aparelho autorizado ainda: só você conseguirá abrir o estoque no site. Cole abaixo a mensagem de cada vendedor.'));
+      return;
+    }
+    estado.aparelhos.forEach(function (a, i) {
+      var linha = el('div', 'ap');
+      var n = el('div', 'n');
+      n.appendChild(el('b', '', a.nome));
+      n.appendChild(el('span', '', 'confirmação ' + a.curto));
+      linha.appendChild(n);
+      var b = el('button', 's', 'Remover');
+      b.type = 'button';
+      var pronto = false, t = null;
+      b.addEventListener('click', function () {
+        if (!pronto) {
+          pronto = true; b.textContent = 'Confirmar remoção'; b.classList.add('perigo');
+          t = setTimeout(function () { pronto = false; b.textContent = 'Remover'; b.classList.remove('perigo'); }, 4000);
+          return;
+        }
+        clearTimeout(t);
+        estado.aparelhos.splice(i, 1);
+        $('apMsg').textContent = a.nome + ' removido da lista. Baixe o arquivo e publique para valer.';
+        renderAparelhos();
+        atualizarBaixar();
+      });
+      linha.appendChild(b);
+      box.appendChild(linha);
+    });
+  }
+
+  function adicionarAparelho() {
+    var m = $('apMsg');
+    var txt = $('apCodigo').value;
+    m.className = 'mut';
+    var cod = C.extrairCodigo(txt);
+    if (!cod) { m.className = 'bad'; m.textContent = 'Não achei o código do aparelho. Cole a mensagem inteira que o vendedor mandou.'; return; }
+    var nome = $('apNome').value.replace(/[\u0000-\u001f]/g, ' ').trim();
+    if (!nome) {
+      var nm = /Aparelho de (.+?) para o estoque/i.exec(txt);
+      if (nm) nome = nm[1].trim().slice(0, 40);
+    }
+    if (!nome) { m.className = 'bad'; m.textContent = 'Escreva o nome da pessoa no campo de baixo.'; return; }
+    C.validarPub(cod).then(function (ok) {
+      if (!ok) { m.className = 'bad'; m.textContent = 'Esse código não é válido (pode ter sido cortado). Peça para o vendedor mandar de novo.'; return; }
+      return C.identidade(cod).then(function (id) {
+        var cf = /Confirma[çc][ãa]o:\s*([0-9A-Fa-f]{4}-[0-9A-Fa-f]{4})/.exec(txt);
+        if (cf && cf[1].toUpperCase() !== id.curto) { m.className = 'bad'; m.textContent = 'A confirmação não bate com o código (' + id.curto + '). Peça para o vendedor mandar de novo.'; return; }
+        var ja = null;
+        estado.aparelhos.forEach(function (a) { if (a.id === id.id) ja = a; });
+        if (ja) { m.className = 'bad'; m.textContent = 'Esse aparelho já está na lista como "' + ja.nome + '".'; return; }
+        estado.aparelhos.push({ nome: nome, pub: cod, id: id.id, curto: id.curto });
+        $('apCodigo').value = ''; $('apNome').value = '';
+        m.className = 'ok';
+        m.textContent = 'Autorizado: ' + nome + ' (confirmação ' + id.curto + '). Baixe o arquivo e publique para valer.';
+        renderAparelhos();
+        atualizarBaixar();
+      });
+    }).catch(function () { m.className = 'bad'; m.textContent = 'Não consegui ler esse código.'; });
+  }
+
+  function atualizarBaixar() {
+    var m = modoAcesso();
+    var trava = bloqueadoPorSenha();
+    $('cadeado').hidden = !trava;
+    $('config').hidden = trava;
+    $('acessoStatus').textContent = textoStatus();
+    var av = $('avisoAcesso');
+    av.className = 'mut';
+    av.textContent = '';
+    if (m === 'nenhuma') {
+      av.className = 'warn';
+      av.textContent = 'Sem proteção, qualquer pessoa com o endereço do site vê e pode copiar o estoque.';
+    } else if (m === 'aparelhos' && adminNovaAtiva() && suporteCripto()) {
+      var r = checarNova();
+      av.className = r.ok ? 'ok' : 'mut';
+      av.textContent = r.msg;
+    }
+    var ok = !trava && acessoOk();
+    $('baixar').disabled = estado.bloqueio || !ok;
+    $('baixarAcesso').hidden = !estado.anterior || trava;
+    $('baixarAcesso').disabled = !ok;
+    if (trava) $('msgbaixar').textContent = 'Primeiro desbloqueie com a senha de administrador (lá em cima) ou toque em "Esqueci a senha de administrador".';
+    else if ($('msgbaixar').textContent.indexOf('Primeiro desbloqueie') === 0) $('msgbaixar').textContent = '';
+  }
+
+  /* monta o texto do dados.json (cifrado ou aberto) e confere que ele abre de volta */
+  function montarSaida(obj) {
+    if (modoAcesso() === 'nenhuma') return Promise.resolve({ texto: JSON.stringify(obj), protegido: false });
+    var adm;
+    if (adminNovaAtiva()) {
+      var salt = C.novoSalt();
+      adm = C.derivarSenha($('sn1').value, salt, C.ITERACOES).then(function (kek) {
+        return { kek: kek, saltB64: C.paraB64(salt), iter: C.ITERACOES, nova: true };
+      });
+    } else {
+      adm = Promise.resolve({ kek: estado.admin.kek, saltB64: estado.admin.saltB64, iter: estado.admin.iter, nova: false });
+    }
+    return adm.then(function (a) {
+      var aps = estado.aparelhos.map(function (x) { return { nome: x.nome, pub: x.pub }; });
+      return C.montar(obj, { aparelhos: aps, adminKek: a.kek, adminSalt: a.saltB64, adminIter: a.iter }).then(function (env) {
+        return C.abrirAdminComChave(env, a.kek).then(function (volta) {
+          if (JSON.stringify(volta.obj) !== JSON.stringify(obj) || env.aparelhos.length !== aps.length) throw new Error('conferencia');
+          return { texto: JSON.stringify(env), protegido: true, a: a, n: aps.length };
+        });
+      });
+    });
+  }
+
+  function entregar(obj, btn, msgEl) {
+    btn.disabled = true;
+    msgEl.textContent = modoAcesso() === 'aparelhos' ? 'Protegendo o arquivo…' : '';
+    montarSaida(obj).then(function (r) {
+      var blob = new Blob([r.texto], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'dados.json';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      var msg;
+      if (!r.protegido) msg = 'Arquivo baixado SEM proteção: quem tiver o endereço do site vai ver o estoque. Agora faça o passo 4.';
+      else msg = 'Arquivo protegido baixado, com ' + r.n + (r.n === 1 ? ' aparelho autorizado.' : ' aparelhos autorizados.') + ' Agora faça o passo 4.';
+      msgEl.textContent = msg;
+      if (r.protegido && r.a.nova) {
+        estado.admin = { kek: r.a.kek, saltB64: r.a.saltB64, iter: r.a.iter };
+        estado.trocandoAdmin = false;
+        $('sn1').value = ''; $('sn2').value = '';
+        C.lembrarAdmin(r.a.kek, r.a.saltB64);
+        renderAdmin();
+      }
+    }).catch(function () {
+      msgEl.textContent = 'Não consegui proteger o arquivo. Atualize a página e tente de novo.';
+    }).then(function () { atualizarBaixar(); });
+  }
+
+  function usarAnterior(d) {
+    estado.anterior = d;
+    if (d.apelidos && typeof d.apelidos === 'object') estado.apelidos = JSON.parse(JSON.stringify(d.apelidos));
+    if (estado.estoqueLinhas || estado.listaLinhas) atualizarTela();
+  }
+
+  function desbloqueado(d, kek, env) {
+    estado.admin = { kek: kek, saltB64: env.admin.salt, iter: env.admin.iter };
+    estado.trocandoAdmin = false;
+    $('cadeado').hidden = true;
+    usarAnterior(d);
+    montarOpcoesAcesso(true);
   }
 
   function receber(files) {
@@ -393,14 +696,59 @@ ol.passos li{margin:4px 0}
     var data = $('data').value;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) { $('msgbaixar').textContent = 'Preencha a data do relatório.'; return; }
     var obj = { versao: 1, data: data, gerado: new Date().toISOString(), estoque: finais.estoque, lista: finais.lista, apelidos: estado.apelidos };
-    var blob = new Blob([JSON.stringify(obj)], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'dados.json';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    $('msgbaixar').textContent = 'Arquivo baixado. Agora faça o passo 4.';
+    entregar(obj, $('baixar'), $('msgbaixar'));
+  });
+
+  $('baixarAcesso').addEventListener('click', function () {
+    var ant = estado.anterior;
+    if (!ant) return;
+    var obj = { versao: 1, data: ant.data, gerado: new Date().toISOString(), estoque: ant.estoque, lista: ant.lista, apelidos: estado.apelidos };
+    entregar(obj, $('baixarAcesso'), $('msgAcesso'));
+  });
+
+  $('sn1').addEventListener('input', atualizarBaixar);
+  $('sn2').addEventListener('input', atualizarBaixar);
+  $('vsenha').addEventListener('change', function (e) {
+    var t = e.target.checked ? 'text' : 'password';
+    $('sn1').type = t; $('sn2').type = t;
+  });
+  $('trocarAdmin').addEventListener('click', function () { estado.trocandoAdmin = true; renderAdmin(); atualizarBaixar(); });
+  $('cancelarAdmin').addEventListener('click', function () {
+    estado.trocandoAdmin = false; $('sn1').value = ''; $('sn2').value = ''; renderAdmin(); atualizarBaixar();
+  });
+  $('apAdd').addEventListener('click', adicionarAparelho);
+
+  $('fcadeado').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!estado.env || !suporteCripto()) return;
+    var s = C.limpaSenha($('senhaAtual').value);
+    if (!s) return;
+    var btn = $('desbloquear');
+    var m = $('msgcadeado');
+    var env = estado.env;
+    btn.disabled = true;
+    m.className = 'mut';
+    m.textContent = 'Verificando…';
+    C.abrirAdmin(env, s).then(function (r) {
+      m.textContent = '';
+      return C.lembrarAdmin(r.kek, env.admin.salt).then(function () { desbloqueado(r.obj, r.kek, env); });
+    }, function () {
+      m.className = 'bad';
+      m.textContent = 'Senha incorreta. Confira e tente de novo.';
+      $('senhaAtual').select();
+    }).then(function () { btn.disabled = false; });
+  });
+
+  $('esqueci').addEventListener('click', function () {
+    estado.esqueci = true;
+    estado.anterior = null;
+    estado.apelidos = {};
+    estado.admin = null;
+    C.esquecerAdmin();
+    $('cadeado').hidden = true;
+    $('avisoesqueci').hidden = false;
+    montarOpcoesAcesso(true);
+    if (estado.estoqueLinhas || estado.listaLinhas) atualizarTela();
   });
 
   $('limpar').addEventListener('click', function () {
@@ -410,16 +758,36 @@ ol.passos li{margin:4px 0}
     atualizarTela();
   });
 
+  montarOpcoesAcesso(true);
+
   fetch('dados.json?v=' + Date.now(), { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
     .then(function (d) {
-      if (d && Array.isArray(d.estoque) && Array.isArray(d.lista)) {
-        estado.anterior = d;
-        if (d.apelidos && typeof d.apelidos === 'object') estado.apelidos = JSON.parse(JSON.stringify(d.apelidos));
-        if (estado.estoqueLinhas || estado.listaLinhas) atualizarTela();
+      if (C && C.ehProtegido(d)) {
+        estado.env = d;
+        estado.protegidoAntes = true;
+        estado.publicadoExiste = true;
+        estado.nPublicados = d.aparelhos.length;
+        estado.aparelhos = d.aparelhos.map(function (a) { return { nome: a.nome, pub: a.pub, id: a.id, curto: curtoDe(a.id) }; });
+        if (!suporteCripto()) {
+          $('msgcadeado').className = 'bad';
+          $('msgcadeado').textContent = 'Este endereço não permite abrir dados protegidos. Abra esta página começando por https:// para continuar.';
+          $('fcadeado').hidden = true;
+          return;
+        }
+        return C.adminLembrada(d).then(function (kek) {
+          if (!kek) {
+            if (C.adminGuardada()) { C.esquecerAdmin(); $('msgcadeado').className = 'bad'; $('msgcadeado').textContent = 'A senha de administrador mudou desde a última vez. Digite a atual.'; }
+            return;
+          }
+          return C.abrirAdminComChave(d, kek).then(function (r) { desbloqueado(r.obj, kek, d); },
+            function () { C.esquecerAdmin(); $('msgcadeado').className = 'bad'; $('msgcadeado').textContent = 'A senha de administrador mudou desde a última vez. Digite a atual.'; });
+        });
       }
+      if (d && Array.isArray(d.estoque) && Array.isArray(d.lista)) { estado.publicadoExiste = true; usarAnterior(d); }
     })
-    .catch(function () {});
+    .catch(function () {})
+    .then(function () { montarOpcoesAcesso(); });
 })();
 </script>
 </body>
