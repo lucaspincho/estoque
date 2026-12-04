@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161614" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Calçados">
+<title>Consulta de calçados</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<style>
+:root{--bg:#fbfaf7;--panel:#ffffff;--fg:#1c1b19;--muted:#6d6a63;--line:#dedbd3;--ok:#2f7d4f;--warn:#b7791f;--bad:#bf3b2c}
+@media (prefers-color-scheme:dark){:root{--bg:#161614;--panel:#21201d;--fg:#f2efe8;--muted:#a09c92;--line:#3a3833;--ok:#59b27c;--warn:#e0a84a;--bad:#ef7566}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;line-height:1.35}
+.cs{max-width:1080px;margin:0 auto;padding:0 0 calc(40px + env(safe-area-inset-bottom))}
+.cs-head{padding:calc(18px + env(safe-area-inset-top)) 16px 0;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.cs-title{margin:0;font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:30px;line-height:1.1}
+.cs-sub{margin:6px 0 0;color:var(--muted);font-size:14px}
+.cs-sub b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+.ref{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:19px;border:1.5px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.ref:disabled{opacity:.5}
+.stat{display:inline-flex;align-items:center;gap:8px;margin:12px 16px 0;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--panel);min-height:30px;min-width:140px}
+.stat::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.stat.ok::before{background:var(--ok)}
+.stat.warn{border-color:var(--warn)}
+.stat.warn::before{background:var(--warn)}
+.stat.bad{border-color:var(--bad);color:var(--bad)}
+.stat.bad::before{background:var(--bad)}
+.cs-bar{position:sticky;top:0;z-index:5;margin-top:14px;padding:12px 16px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
+.busca{width:100%;height:54px;border-radius:15px;border:1.5px solid var(--line);background-color:var(--panel);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:15px center;padding:0 14px 0 46px;font:inherit;font-size:18px;color:var(--fg);-webkit-appearance:none;appearance:none}
+.busca:focus{outline:2px solid var(--fg);outline-offset:1px}
+.cs-lab{margin:12px 0 0;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;min-width:48px;height:44px;padding:0 15px;border-radius:22px;border:1.5px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;font-size:17px;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums}
+.chip[aria-pressed='true']{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.cs-count{padding:14px 16px 2px;margin:0;font-size:13px;color:var(--muted)}
+.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px;padding:8px 16px;min-height:300px;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 14px 13px}
+.ch{display:flex;align-items:center;gap:12px}
+.sw{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);flex:0 0 auto;box-shadow:inset 0 -3px 6px rgba(0,0,0,.18)}
+.nm{flex:1 1 auto;min-width:0;line-height:1.15}
+.nm b{display:block;font-size:20px;font-weight:700;overflow-wrap:anywhere}
+.nm span{font-size:14px;color:var(--muted)}
+.tot{flex:0 0 auto;text-align:right;font-size:12px;color:var(--muted);line-height:1.1}
+.tot b{display:block;font-size:22px;font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums}
+.sizes{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-top:13px}
+.pill{border-radius:10px;padding:5px 0 6px;text-align:center;border:1.5px solid var(--line);line-height:1.1;min-width:0}
+.pill small{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:3px}
+.pill b{display:block;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.pill.z{opacity:.42;border-style:dashed}
+.pill.z b{font-weight:500}
+.pill.g{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 17%,var(--panel))}
+.pill.l{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 20%,var(--panel))}
+.pill.sel{box-shadow:0 0 0 2.5px var(--fg)}
+.focus{margin-top:12px;padding:10px 13px;border-radius:12px;background:var(--fg);color:var(--bg);font-size:15px;font-weight:600;line-height:1.3}
+.focus span{font-weight:400;opacity:.85}
+.loc{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.loc svg{flex:0 0 auto;color:var(--muted)}
+.lc{display:inline-flex;gap:5px;align-items:baseline;border-radius:9px;padding:5px 10px;background:color-mix(in srgb,var(--fg) 8%,transparent);font-weight:700;font-size:14px}
+.lc i{font-style:normal;font-weight:400;font-size:12px;color:var(--muted)}
+.lc.chao{background:color-mix(in srgb,#d99a1b 24%,transparent)}
+.lc.duda{background:color-mix(in srgb,#7c5cbf 22%,transparent)}
+.nolocal{margin-top:12px;font-size:13px;color:var(--warn)}
+.vazio{grid-column:1/-1;text-align:center;padding:48px 16px;color:var(--muted);font-size:16px}
+.vazio b{display:block;color:var(--fg);font-size:18px;margin-bottom:6px}
+.vazio button{margin-top:14px}
+.cs-leg{display:flex;flex-wrap:wrap;gap:14px;padding:18px 16px 6px;font-size:13px;color:var(--muted)}
+.cs-leg span::before{content:'';display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-2px;border:1.5px solid var(--line)}
+.cs-leg .g::before{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.cs-leg .l::before{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 30%,transparent)}
+.cs-leg .z::before{border-style:dashed;opacity:.5}
+.cs-note{margin:6px 16px 0;font-size:12px;color:var(--muted)}
+.cs-note a{color:var(--muted)}
+.skel{background:linear-gradient(90deg,var(--panel),color-mix(in srgb,var(--fg) 6%,var(--panel)),var(--panel));background-size:200% 100%;border-radius:18px;height:150px;border:1px solid var(--line)}
+@media (prefers-reduced-motion:no-preference){.chip,.ref{transition:background .15s,color .15s}.skel{animation:sk 1.4s linear infinite}@keyframes sk{from{background-position:200% 0}to{background-position:-200% 0}}}
+</style>
+</head>
+<body>
+<div class="cs" id="consulta">
+  <header class="cs-head">
+    <div>
+      <h1 class="cs-title">Consulta de calçados</h1>
+      <p class="cs-sub"><b id="pares">—</b> pares em <b id="nmod">—</b> modelos e cores, tamanhos 37 a 44</p>
+    </div>
+    <button class="ref" id="recarregar" type="button" aria-label="Recarregar os dados">Atualizar</button>
+  </header>
+  <div class="stat" id="status" role="status">Carregando…</div>
+  <div class="cs-bar">
+    <input class="busca" id="busca" type="search" placeholder="Modelo ou cor (ex.: chester, café)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Buscar modelo ou cor">
+    <p class="cs-lab">Cliente quer o tamanho</p>
+    <div class="chips" role="group" aria-label="Tamanho" id="chips">
+      <button class="chip" type="button" data-size="" aria-pressed="true">Todos</button>
+      <button class="chip" type="button" data-size="37" aria-pressed="false">37</button>
+      <button class="chip" type="button" data-size="38" aria-pressed="false">38</button>
+      <button class="chip" type="button" data-size="39" aria-pressed="false">39</button>
+      <button class="chip" type="button" data-size="40" aria-pressed="false">40</button>
+      <button class="chip" type="button" data-size="41" aria-pressed="false">41</button>
+      <button class="chip" type="button" data-size="42" aria-pressed="false">42</button>
+      <button class="chip" type="button" data-size="43" aria-pressed="false">43</button>
+      <button class="chip" type="button" data-size="44" aria-pressed="false">44</button>
+    </div>
+  </div>
+  <p class="cs-count" id="contagem" aria-live="polite">—</p>
+  <div class="lista" id="cards" role="list" aria-busy="true"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+  <div class="cs-leg">
+    <span class="g">2 ou mais pares</span>
+    <span class="l">só 1 par</span>
+    <span class="z">não tem</span>
+  </div>
+  <p class="cs-note">Estoque do último relatório do sistema: vendas feitas depois dele não estão descontadas. <a href="atualizar.html">Atualizar estoque</a></p>
+  <noscript><p class="cs-note">Ative o JavaScript do navegador para usar a consulta.</p></noscript>
+</div>
+<script src="nucleo.js"></script>
+<script>
+(function () {
+  'use strict';
+  var N = window.Nucleo;
+  var SIZES = N.TAMANHOS;
+  var state = { q: '', size: null, modelos: null, data: null, carregadoEm: 0 };
+  var CORES = {PRETO:'#1d1d1f',CAFE:'#6a4328',MOGNO:'#7a3b2a',CONHAQUE:'#b9742c',MARROM:'#7b4b2a',MOCA:'#8a6a52',AREIA:'#d9c7a3',CREME:'#efe3c2',BRANCO:'#ffffff',GELO:'#e4edf1',SMOKE:'#8c9197',TAUPE:'#8b7d70',OCRE:'#c58b2b',CASTANHO:'#8a5a35',OSSO:'#e7dfca',BROWN:'#6e4a2e',RUST:'#a4452c','OFF WHITE':'#f1ede4'};
+
+  function el(tag, cls, txt) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (txt !== undefined) e.textContent = txt;
+    return e;
+  }
+  function $(id) { return document.getElementById(id); }
+
+  function pin() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var s = document.createElementNS(ns, 'svg');
+    s.setAttribute('width', '16'); s.setAttribute('height', '16'); s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2');
+    s.setAttribute('aria-hidden', 'true');
+    var p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', 'M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z');
+    var c = document.createElementNS(ns, 'circle');
+    c.setAttribute('cx', '12'); c.setAttribute('cy', '10'); c.setAttribute('r', '2.5');
+    s.appendChild(p); s.appendChild(c);
+    return s;
+  }
+
+  function filtrar() {
+    var termos = N.norm(state.q).split(' ').filter(Boolean);
+    var r = state.modelos.filter(function (m) {
+      var n = N.norm(m.nome);
+      return termos.every(function (t) { return n.indexOf(t) >= 0; });
+    });
+    if (state.size) {
+      var i = SIZES.indexOf(state.size);
+      r = r.filter(function (m) { return m.t[i] > 0; });
+    }
+    return r;
+  }
+
+  function chipLocal(l) {
+    var c = el('span', 'lc');
+    var code = N.norm(l.local);
+    if (code.indexOf('CHAO') === 0) c.classList.add('chao');
+    if (code.indexOf('DUDA') === 0) c.classList.add('duda');
+    c.appendChild(document.createTextNode(l.local));
+    if (l.txt) c.appendChild(el('i', '', '(' + l.txt + ')'));
+    return c;
+  }
+
+  function card(m) {
+    var a = el('article', 'card');
+    a.setAttribute('role', 'listitem');
+    var h = el('div', 'ch');
+    var sw = el('span', 'sw');
+    sw.style.background = CORES[N.norm(m.cor)] || '#bdbdbd';
+    h.appendChild(sw);
+    var nm = el('div', 'nm');
+    nm.appendChild(el('b', '', m.modelo));
+    nm.appendChild(el('span', '', m.cor || ' '));
+    h.appendChild(nm);
+    var tot = el('div', 'tot');
+    tot.appendChild(el('b', '', String(m.total)));
+    tot.appendChild(document.createTextNode(m.total === 1 ? 'par' : 'pares'));
+    h.appendChild(tot);
+    a.appendChild(h);
+
+    var g = el('div', 'sizes');
+    SIZES.forEach(function (s, i) {
+      var q = m.t[i];
+      var p = el('div', 'pill ' + (q === 0 ? 'z' : (q === 1 ? 'l' : 'g')));
+      if (state.size === s) p.classList.add('sel');
+      p.appendChild(el('small', '', String(s)));
+      p.appendChild(el('b', '', q === 0 ? '–' : String(q)));
+      g.appendChild(p);
+    });
+    a.appendChild(g);
+
+    if (state.size) {
+      var f = el('div', 'focus');
+      var l = N.localDoTamanho(m, state.size);
+      f.appendChild(document.createTextNode('Tamanho ' + state.size + ': '));
+      f.appendChild(el('span', '', l || 'não consta na Lista para esse tamanho'));
+      a.appendChild(f);
+    }
+    if (m.locais.length) {
+      var lo = el('div', 'loc');
+      lo.appendChild(pin());
+      m.locais.forEach(function (l2) { lo.appendChild(chipLocal(l2)); });
+      a.appendChild(lo);
+    } else {
+      a.appendChild(el('div', 'nolocal', 'Local ainda não cadastrado'));
+    }
+    return a;
+  }
+
+  function mensagem(titulo, detalhe, botao) {
+    var v = el('div', 'vazio');
+    v.appendChild(el('b', '', titulo));
+    v.appendChild(document.createTextNode(detalhe || ''));
+    if (botao) {
+      var b = el('button', 'ref', botao);
+      b.type = 'button';
+      b.addEventListener('click', carregar);
+      v.appendChild(el('br'));
+      v.appendChild(b);
+    }
+    return v;
+  }
+
+  function desenhar() {
+    var box = $('cards');
+    var cont = $('contagem');
+    if (!state.modelos) return;
+    box.setAttribute('aria-busy', 'false');
+    var rows = filtrar();
+    var n = rows.length;
+    cont.textContent = (n === 1 ? '1 modelo e cor' : n + ' modelos e cores') + (state.size ? ' com tamanho ' + state.size + ' em estoque' : '');
+    if (!n) {
+      box.replaceChildren(mensagem('Nenhum calçado encontrado',
+        state.size ? 'Nenhum modelo com o tamanho ' + state.size + ' nessa busca.' : 'Confira o nome ou tente só uma parte dele.'));
+      return;
+    }
+    var frag = document.createDocumentFragment();
+    rows.forEach(function (m) { frag.appendChild(card(m)); });
+    box.replaceChildren(frag);
+  }
+
+  function desenharStatus() {
+    var s = $('status');
+    var st = N.statusData(state.data, new Date());
+    s.className = 'stat ' + st.nivel;
+    s.textContent = st.texto;
+  }
+
+  function aplicar(d) {
+    var j = N.juntar(d.estoque, d.lista);
+    state.modelos = j.modelos;
+    state.data = d.data;
+    state.carregadoEm = Date.now();
+    var t = N.totais(j.modelos);
+    $('pares').textContent = String(t.pares);
+    $('nmod').textContent = String(t.modelos);
+    desenharStatus();
+    desenhar();
+  }
+
+  function carregar() {
+    var btn = $('recarregar');
+    btn.disabled = true;
+    fetch('dados.json?v=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        if (!d || !Array.isArray(d.estoque) || !Array.isArray(d.lista)) throw new Error('formato');
+        aplicar(d);
+      })
+      .catch(function () {
+        if (state.modelos) {
+          var s = $('status');
+          s.className = 'stat bad';
+          s.textContent = 'Sem conexão: mostrando os dados já carregados';
+        } else {
+          var s2 = $('status');
+          s2.className = 'stat bad';
+          s2.textContent = 'Não consegui carregar os dados';
+          $('cards').setAttribute('aria-busy', 'false');
+          $('cards').replaceChildren(mensagem('Não consegui carregar o estoque', 'Verifique a internet e tente de novo.', 'Tentar de novo'));
+        }
+      })
+      .then(function () { setTimeout(function () { btn.disabled = false; }, 800); });
+  }
+
+  $('busca').addEventListener('input', function (e) { state.q = e.target.value; desenhar(); });
+  var chips = Array.prototype.slice.call(document.querySelectorAll('#chips .chip'));
+  chips.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.getAttribute('data-size');
+      state.size = v ? Number(v) : null;
+      chips.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      desenhar();
+    });
+  });
+  $('recarregar').addEventListener('click', carregar);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && Date.now() - state.carregadoEm > 5 * 60 * 1000) carregar();
+  });
+  carregar();
+})();
+</script>
+</body>
+</html>

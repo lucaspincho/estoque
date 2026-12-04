@@ -1,0 +1,18 @@
+CONSULTA DE CALCADOS - SITE
+
+Arquivos desta pasta (suba TODOS, soltos na raiz do repositorio, sem pasta por fora):
+  index.html          a tela de consulta que os vendedores abrem
+  atualizar.html      pagina onde voce atualiza o estoque (so voce usa)
+  dados.json          o estoque e os locais publicados (e o unico arquivo que muda no dia a dia)
+  nucleo.js           regras de calculo (nao mexer)
+  xlsx.full.min.js    leitor de Excel usado pela atualizar.html (SheetJS 0.18.5, licenca Apache 2.0, ver xlsx-LICENSE.txt)
+  manifest.webmanifest, icone-192.png, icone-512.png   para "adicionar a tela inicial" no celular
+
+Passo a passo completo (GitHub Pages + subdominio proprio + atualizacao diaria):
+  veja o documento "Consulta de calcados: passo a passo" que veio junto.
+
+Resumo da atualizacao diaria:
+  1. Abra https://SEU-SUBDOMINIO/atualizar.html
+  2. Arraste o Excel do estoque (e, se mudou locais, a planilha dos armarios em Excel)
+  3. Confira o resumo e a data, clique em "Baixar dados.json"
+  4. No GitHub: Add file > Upload files > solte o dados.json > Commit changes

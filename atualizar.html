@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Atualizar estoque</title>
+<link rel="icon" href="icone-192.png" type="image/png">
+<style>
+:root{--bg:#fbfaf7;--panel:#ffffff;--fg:#1c1b19;--muted:#6d6a63;--line:#dedbd3;--ok:#2f7d4f;--warn:#b7791f;--bad:#bf3b2c}
+@media (prefers-color-scheme:dark){:root{--bg:#161614;--panel:#21201d;--fg:#f2efe8;--muted:#a09c92;--line:#3a3833;--ok:#59b27c;--warn:#e0a84a;--bad:#ef7566}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.45}
+main{max-width:760px;margin:0 auto;padding:24px 16px 60px}
+h1{margin:0 0 4px;font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:30px}
+h2{font-size:16px;margin:28px 0 8px}
+p{margin:6px 0}
+.mut{color:var(--muted);font-size:14px}
+.passo{display:flex;gap:12px;align-items:flex-start;margin-top:24px}
+.passo>b{flex:0 0 28px;height:28px;border-radius:50%;background:var(--fg);color:var(--bg);display:grid;place-items:center;font-size:14px}
+.passo h2{margin:2px 0 4px}
+.drop{display:block;margin-top:10px;padding:34px 16px;border:2px dashed var(--line);border-radius:16px;background:var(--panel);text-align:center;cursor:pointer;font-weight:600}
+.drop small{display:block;font-weight:400;color:var(--muted);margin-top:4px}
+.drop.sobre,.drop:focus-within{border-color:var(--fg)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:10px}
+.card h3{margin:0 0 6px;font-size:15px}
+.card ul{margin:6px 0 0;padding-left:20px}
+.ok{color:var(--ok)}
+.warn{color:var(--warn)}
+.bad{color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+.num{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.num b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.num span{font-size:12px;color:var(--muted)}
+label.campo{display:block;margin-top:14px;font-weight:600;font-size:14px}
+input[type=date]{margin-top:6px;height:42px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;padding:0 10px}
+button.p{margin-top:16px;height:48px;padding:0 22px;border-radius:24px;border:0;background:var(--fg);color:var(--bg);font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+button.p:disabled{opacity:.35;cursor:not-allowed}
+button.s{height:36px;padding:0 14px;border-radius:18px;border:1.5px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+code{background:color-mix(in srgb,var(--fg) 8%,transparent);padding:1px 6px;border-radius:6px;font-size:.92em}
+ol.passos{padding-left:20px;margin:6px 0}
+ol.passos li{margin:4px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <p class="mut"><a href="./" style="color:inherit">← Voltar para a consulta</a></p>
+  <h1>Atualizar estoque</h1>
+  <p class="mut">Esta página lê os arquivos no seu próprio computador e cria o arquivo <code>dados.json</code>. Nada é enviado para lugar nenhum daqui.</p>
+
+  <div class="passo"><b>1</b><div style="flex:1">
+    <h2>Escolha os arquivos</h2>
+    <p>Pode ser o Excel de estoque do Sankhya, a planilha dos armários exportada em Excel (com as abas Estoque e Lista), ou os dois. Se mandar só o estoque, os locais continuam os que já estão no site. Se mandar só a planilha dos armários sem estoque novo, o estoque continua o atual.</p>
+    <label class="drop" id="drop" for="arq">Arraste os arquivos aqui ou toque para escolher<small>.xlsx, .xls ou .csv</small></label>
+    <input class="sr" type="file" id="arq" multiple accept=".xlsx,.xlsm,.xls,.csv">
+    <p class="mut" id="lidos"></p>
+  </div></div>
+
+  <div class="passo" id="p2" hidden><b>2</b><div style="flex:1">
+    <h2>Confira o resumo</h2>
+    <div id="resumo"></div>
+    <label class="campo" for="data">Data do relatório de estoque
+      <br><input type="date" id="data">
+    </label>
+  </div></div>
+
+  <div class="passo" id="p3" hidden><b>3</b><div style="flex:1">
+    <h2>Baixe o arquivo</h2>
+    <button class="p" id="baixar" type="button" disabled>Baixar dados.json</button>
+    <p class="mut" id="msgbaixar"></p>
+  </div></div>
+
+  <div class="passo" id="p4" hidden><b>4</b><div style="flex:1">
+    <h2>Publique no site</h2>
+    <ol class="passos">
+      <li>Abra o repositório do site no GitHub.</li>
+      <li>Clique em <b>Add file → Upload files</b> e solte o <code>dados.json</code> que você baixou. Ele substitui o antigo, desde que tenha exatamente esse nome.</li>
+      <li>Clique em <b>Commit changes</b>. Em 1 ou 2 minutos o site mostra o estoque novo.</li>
+    </ol>
+  </div></div>
+
+  <p style="margin-top:28px"><button class="s" id="limpar" type="button" hidden>Recomeçar</button></p>
+</main>
+<script src="xlsx.full.min.js"></script>
+<script src="nucleo.js"></script>
+<script>
+(function () {
+  'use strict';
+  var N = window.Nucleo;
+  var estado = { estoqueLinhas: null, listaLinhas: null, origemEstoque: '', origemLista: '', colunaProduto: '', colunaQtd: '', dataPlanilha: null, anterior: null, avisosLeitura: [], apelidos: {} };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+
+  function hojeISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function decodificar(buf) {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch (e) { return new TextDecoder('windows-1252').decode(buf); }
+  }
+
+  function serialParaISO(n) {
+    var d = new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000);
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+  }
+
+  function lerArquivo(file) {
+    return file.arrayBuffer().then(function (buf) {
+      var wb;
+      if (/\.(csv|txt)$/i.test(file.name)) wb = XLSX.read(decodificar(buf), { type: 'string', raw: true });
+      else wb = XLSX.read(buf, { type: 'array' });
+      return wb.SheetNames.map(function (nome) {
+        var ws = wb.Sheets[nome];
+        return { arquivo: file.name, aba: nome, ws: ws, linhas: XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null }) };
+      });
+    });
+  }
+
+  function achaCabecalho(linhas, quais) {
+    for (var i = 0; i < Math.min(linhas.length, 15); i++) {
+      var cel = (linhas[i] || []).map(function (c) { return N.norm(c); });
+      var r = quais(cel);
+      if (r) { r.linha = i; return r; }
+    }
+    return null;
+  }
+
+  function colunas(cel, nomes) {
+    for (var k = 0; k < nomes.length; k++) {
+      var i = cel.indexOf(nomes[k]);
+      if (i >= 0) return i;
+    }
+    return -1;
+  }
+
+  function maiusculas(t) {
+    var s = String(t == null ? '' : t);
+    return s === s.toUpperCase() && s !== s.toLowerCase();
+  }
+  function titulo(t) {
+    return String(t).toLowerCase().replace(/(^|\s)(\S)/g, function (m, a, b) { return a + b.toLocaleUpperCase('pt-BR'); });
+  }
+
+  function tentarEstoque(aba) {
+    var cab = achaCabecalho(aba.linhas, function (cel) {
+      var p = colunas(cel, ['PRODUTO']);
+      var desc = false;
+      if (p < 0) {
+        for (var i = 0; i < cel.length; i++) if (cel[i].indexOf('DESCRICAO') === 0) { p = i; desc = true; break; }
+      }
+      var q = colunas(cel, ['ESTOQUE', 'QUANTIDADE', 'SALDO', 'QTD', 'QTDE', 'SALDO ESTOQUE', 'ESTOQUE ATUAL']);
+      if (p >= 0 && q >= 0) return { p: p, q: q, desc: desc, nomeP: cel[p], nomeQ: cel[q] };
+      return null;
+    });
+    if (!cab) return null;
+    var rows = [];
+    for (var i = cab.linha + 1; i < aba.linhas.length; i++) {
+      var r = aba.linhas[i] || [];
+      if (r[cab.p] == null || String(r[cab.p]).trim() === '') continue;
+      var nome = r[cab.p];
+      if (cab.desc && maiusculas(nome)) nome = titulo(nome);
+      rows.push({ produto: nome, qtd: r[cab.q] });
+    }
+    return { rows: rows, cab: cab };
+  }
+
+  function tentarLista(aba) {
+    var cab = achaCabecalho(aba.linhas, function (cel) {
+      var m = colunas(cel, ['MODELO']), c = colunas(cel, ['COR']), t = colunas(cel, ['TAMANHOS', 'TAMANHO']), l = colunas(cel, ['LOCAL']);
+      if (m >= 0 && c >= 0 && l >= 0 && t >= 0) return { m: m, c: c, t: t, l: l };
+      return null;
+    });
+    if (!cab) return null;
+    var rows = [];
+    for (var i = cab.linha + 1; i < aba.linhas.length; i++) {
+      var r = aba.linhas[i] || [];
+      rows.push({ modelo: r[cab.m], cor: r[cab.c], tamanhos: r[cab.t], local: r[cab.l] });
+    }
+    return { rows: rows };
+  }
+
+  function processar(abas) {
+    abas.forEach(function (aba) {
+      var e = tentarEstoque(aba);
+      if (e && e.rows.length) {
+        estado.estoqueLinhas = e.rows;
+        estado.origemEstoque = aba.arquivo + ' (aba ' + aba.aba + ')';
+        estado.colunaProduto = e.cab.nomeP; estado.colunaQtd = e.cab.nomeQ;
+        estado.descricao = e.cab.desc;
+        var n5 = aba.ws && aba.ws['N5'];
+        if (n5 && typeof n5.v === 'number' && n5.v > 40000 && n5.v < 70000) estado.dataPlanilha = serialParaISO(n5.v);
+        return;
+      }
+      var l = tentarLista(aba);
+      if (l && l.rows.length) {
+        estado.listaLinhas = l.rows;
+        estado.origemLista = aba.arquivo + ' (aba ' + aba.aba + ')';
+      }
+    });
+  }
+
+  function dadosFinais() {
+    var estoque, lista;
+    var ant = estado.anterior;
+    estoque = estado.estoqueLinhas ? N.agruparEstoque(estado.estoqueLinhas, estado.apelidos) : (ant ? ant.estoque : null);
+    lista = estado.listaLinhas ? N.lerLista(estado.listaLinhas) : (ant ? ant.lista : null);
+    if (!estoque || !lista) return null;
+    return { estoque: estoque, lista: lista };
+  }
+
+  function lista(titulo, itens, cls) {
+    var c = el('div', 'card');
+    c.appendChild(el('h3', cls, titulo));
+    var ul = el('ul');
+    itens.forEach(function (t) { ul.appendChild(el('li', '', t)); });
+    c.appendChild(ul);
+    return c;
+  }
+
+  function num(v, rot) {
+    var d = el('div', 'num');
+    d.appendChild(el('b', '', String(v)));
+    d.appendChild(el('span', '', rot));
+    return d;
+  }
+
+  var finais = null;
+
+  function cartaoApelidos(semLocal, orfas) {
+    var c = el('div', 'card');
+    c.appendChild(el('h3', 'warn', 'O mesmo calçado com nome diferente?'));
+    c.appendChild(el('p', 'mut', 'Se um destes nomes do estoque é um calçado que está na Lista com outro nome, escolha qual. A escolha fica salva no site e vale nas próximas atualizações.'));
+    semLocal.forEach(function (nome) {
+      var linha = el('div');
+      linha.style.cssText = 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px';
+      linha.appendChild(el('b', '', nome));
+      linha.appendChild(document.createTextNode('→'));
+      var sel = document.createElement('select');
+      sel.style.cssText = 'height:38px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;padding:0 8px';
+      sel.setAttribute('aria-label', 'Nome na Lista para ' + nome);
+      sel.appendChild(new Option('Nenhum (deixar sem local)', ''));
+      var modelo = N.norm(nome.split(' ')[0]);
+      var ord = orfas.slice().sort(function (a, b) {
+        var pa = N.norm(a.split(' ')[0]) === modelo ? 0 : 1, pb = N.norm(b.split(' ')[0]) === modelo ? 0 : 1;
+        return pa - pb || a.localeCompare(b, 'pt');
+      });
+      ord.forEach(function (o) { sel.appendChild(new Option(o, o)); });
+      sel.addEventListener('change', function () {
+        if (sel.value) { estado.apelidos[N.norm(nome)] = { de: nome, para: sel.value }; atualizarTela(); }
+      });
+      linha.appendChild(sel);
+      c.appendChild(linha);
+    });
+    return c;
+  }
+
+  function cartaoApelidosAplicados() {
+    var chaves = Object.keys(estado.apelidos);
+    if (!chaves.length) return null;
+    var c = el('div', 'card');
+    c.appendChild(el('h3', '', 'Nomes juntados (salvos no site)'));
+    var ul = el('ul');
+    chaves.forEach(function (k) {
+      var ap = estado.apelidos[k];
+      var li = el('li', '', ap.de + ' → ' + ap.para + ' ');
+      if (estado.estoqueLinhas) {
+        var b = el('button', 's', 'Desfazer');
+        b.type = 'button';
+        b.style.marginLeft = '6px';
+        b.addEventListener('click', function () { delete estado.apelidos[k]; atualizarTela(); });
+        li.appendChild(b);
+      }
+      ul.appendChild(li);
+    });
+    c.appendChild(ul);
+    return c;
+  }
+
+  function atualizarTela() {
+    var lidos = [];
+    if (estado.origemEstoque) lidos.push('Estoque: ' + estado.origemEstoque);
+    if (estado.origemLista) lidos.push('Locais (Lista): ' + estado.origemLista);
+    $('lidos').textContent = lidos.join('  ·  ');
+    $('limpar').hidden = !lidos.length;
+
+    var box = $('resumo');
+    box.replaceChildren();
+    finais = dadosFinais();
+    var algo = estado.estoqueLinhas || estado.listaLinhas;
+    if (!algo || !finais) {
+      $('p2').hidden = true; $('p3').hidden = true; $('p4').hidden = true;
+      var falta = [];
+      if (algo && !finais) {
+        if (!estado.estoqueLinhas) falta.push('o estoque (colunas "Produto" e "Estoque")');
+        if (!estado.listaLinhas) falta.push('a Lista de locais (colunas Modelo, Cor, Tamanhos e Local)');
+      }
+      if (falta.length || estado.avisosLeitura.length) {
+        $('p2').hidden = false;
+        $('data').closest('label').hidden = true;
+        if (falta.length) box.appendChild(lista('Ainda falta', falta, 'warn'));
+        if (estado.avisosLeitura.length) box.appendChild(lista('Não reconheci', estado.avisosLeitura, 'bad'));
+      }
+      return;
+    }
+    $('data').closest('label').hidden = false;
+    if (estado.avisosLeitura.length) box.appendChild(lista('Não reconheci', estado.avisosLeitura, 'bad'));
+
+    var j = N.juntar(finais.estoque, finais.lista);
+    var t = N.totais(j.modelos);
+    var fora = 0;
+    finais.estoque.forEach(function (e) { fora += e.f || 0; });
+    var comLoc = j.modelos.filter(function (m) { return m.locais.length; }).length;
+
+    var g = el('div', 'grid');
+    g.appendChild(num(t.modelos, 'modelos e cores'));
+    g.appendChild(num(t.pares, 'pares (37 a 44)'));
+    g.appendChild(num(comLoc + ' de ' + t.modelos, 'com local na Lista'));
+    box.appendChild(g);
+
+    var ok = [];
+    if (estado.estoqueLinhas) {
+      ok.push('Li o estoque usando a coluna "' + estado.colunaProduto + '" para o nome e "' + estado.colunaQtd + '" para a quantidade.');
+    } else ok.push('Estoque: mantive o que já estava publicado.');
+    if (!estado.listaLinhas) ok.push('Locais: mantive a Lista que já estava publicada.');
+    var ant = estado.anterior;
+    if (ant && estado.estoqueLinhas) {
+      var ta = N.totais(N.juntar(ant.estoque, ant.lista).modelos);
+      ok.push('Antes: ' + ta.pares + ' pares em ' + ta.modelos + ' modelos. Agora: ' + t.pares + ' pares em ' + t.modelos + ' modelos.');
+    }
+    box.appendChild(lista('Leitura', ok, 'ok'));
+
+    var atencao = [];
+    if (estado.descricao) atencao.push('Não achei a coluna "Produto" e usei "' + estado.colunaProduto + '". Se algum nome do sistema for diferente do nome da Lista, ele aparece em "Estão na Lista mas não achei no estoque" ou em "sem local".');
+    var semLocal = j.modelos.filter(function (m) { return !m.locais.length && m.total > 0; }).map(function (m) { return m.nome; });
+    if (semLocal.length) atencao.push('Com estoque mas sem local na Lista: ' + semLocal.join(', ') + '.');
+    if (j.listaSemEstoque.length) atencao.push('Estão na Lista mas não achei no estoque (nome diferente ou sem calçado): ' + j.listaSemEstoque.join(', ') + '.');
+    if (fora > 0) atencao.push(fora + ' par(es) em tamanhos fora de 37 a 44. Eles não aparecem na consulta.');
+    if (ant && estado.estoqueLinhas) {
+      var tb = N.totais(N.juntar(ant.estoque, ant.lista).modelos);
+      if (tb.pares > 0 && Math.abs(t.pares - tb.pares) / tb.pares > 0.4) atencao.push('O total de pares mudou mais de 40%. Confira se é o arquivo certo.');
+    }
+    if (estado.estoqueLinhas && semLocal.length && j.listaSemEstoque.length) box.appendChild(cartaoApelidos(semLocal, j.listaSemEstoque));
+    if (atencao.length) box.appendChild(lista('Atenção', atencao, 'warn'));
+    var apl = cartaoApelidosAplicados();
+    if (apl) box.appendChild(apl);
+
+    var bloqueio = t.modelos === 0;
+    if (bloqueio) box.appendChild(lista('Não deu', ['Não achei nenhum calçado no estoque. Confira o arquivo.'], 'bad'));
+
+    var dataIni = estado.estoqueLinhas ? (estado.dataPlanilha || hojeISO()) : (ant && ant.data ? ant.data : hojeISO());
+    if (!$('data').value || estado.dataMudouArquivo) { $('data').value = dataIni; estado.dataMudouArquivo = false; }
+    $('p2').hidden = false; $('p3').hidden = false; $('p4').hidden = false;
+    $('baixar').disabled = bloqueio;
+    $('msgbaixar').textContent = '';
+  }
+
+  function receber(files) {
+    estado.avisosLeitura = [];
+    var arquivos = Array.prototype.slice.call(files);
+    if (!arquivos.length) return;
+    Promise.all(arquivos.map(function (f) {
+      return lerArquivo(f).then(function (abas) {
+        var antes = (estado.origemEstoque || '') + '|' + (estado.origemLista || '');
+        processar(abas);
+        var depois = (estado.origemEstoque || '') + '|' + (estado.origemLista || '');
+        if (antes === depois) estado.avisosLeitura.push(f.name + ': não achei o estoque (colunas Produto e Estoque) nem a Lista (Modelo, Cor, Tamanhos, Local).');
+      }).catch(function () {
+        estado.avisosLeitura.push(f.name + ': não consegui abrir este arquivo.');
+      });
+    })).then(function () {
+      estado.dataMudouArquivo = true;
+      atualizarTela();
+    });
+  }
+
+  $('arq').addEventListener('change', function (e) { receber(e.target.files); e.target.value = ''; });
+  var drop = $('drop');
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('sobre'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('sobre'); });
+  });
+  drop.addEventListener('drop', function (e) { receber(e.dataTransfer.files); });
+
+  $('baixar').addEventListener('click', function () {
+    if (!finais) return;
+    var data = $('data').value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) { $('msgbaixar').textContent = 'Preencha a data do relatório.'; return; }
+    var obj = { versao: 1, data: data, gerado: new Date().toISOString(), estoque: finais.estoque, lista: finais.lista, apelidos: estado.apelidos };
+    var blob = new Blob([JSON.stringify(obj)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'dados.json';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    $('msgbaixar').textContent = 'Arquivo baixado. Agora faça o passo 4.';
+  });
+
+  $('limpar').addEventListener('click', function () {
+    estado.estoqueLinhas = null; estado.listaLinhas = null; estado.origemEstoque = ''; estado.origemLista = '';
+    estado.dataPlanilha = null; estado.avisosLeitura = []; $('data').value = '';
+    estado.apelidos = (estado.anterior && estado.anterior.apelidos) ? JSON.parse(JSON.stringify(estado.anterior.apelidos)) : {};
+    atualizarTela();
+  });
+
+  fetch('dados.json?v=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+    .then(function (d) {
+      if (d && Array.isArray(d.estoque) && Array.isArray(d.lista)) {
+        estado.anterior = d;
+        if (d.apelidos && typeof d.apelidos === 'object') estado.apelidos = JSON.parse(JSON.stringify(d.apelidos));
+        if (estado.estoqueLinhas || estado.listaLinhas) atualizarTela();
+      }
+    })
+    .catch(function () {});
+})();
+</script>
+</body>
+</html>
