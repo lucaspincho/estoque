@@ -116,7 +116,8 @@ ol.passos li{margin:4px 0}
 
   <div class="passo"><b>1</b><div style="flex:1">
     <h2>Escolha os arquivos</h2>
-    <p>Pode ser o Excel de estoque do Sankhya, a planilha dos armários exportada em Excel (com as abas Estoque e Lista), ou os dois. Se mandar só o estoque, os locais continuam os que já estão no site. Se mandar só a planilha dos armários sem estoque novo, o estoque continua o atual.</p>
+    <p>Pode ser o Excel de estoque do Sankhya, a planilha dos armários exportada em Excel (com as abas Estoque e Lista), ou os dois. Se mandar só o estoque, o mapa da loja (Lista) continua o que já está no site. Se mandar só a planilha dos armários sem estoque novo, o estoque continua o atual.</p>
+    <p class="mut">A aba Lista é o mapa do que está exposto na loja. Cada tamanho listado vale 1 par. Para 2 pares do mesmo tamanho no mesmo lugar, escreva <code>40x2</code>. O mapa vale mais que o sistema: o que a Lista diz que está na loja aparece na loja, e o que o sistema tem a mais é depósito.</p>
     <label class="drop" id="drop" for="arq">Arraste os arquivos aqui ou toque para escolher<small>.xlsx, .xls ou .csv</small></label>
     <input class="sr" type="file" id="arq" multiple accept=".xlsx,.xlsm,.xls,.csv">
     <p class="mut" id="lidos"></p>
@@ -150,14 +151,14 @@ ol.passos li{margin:4px 0}
   <p style="margin-top:28px"><button class="s" id="limpar" type="button" hidden>Recomeçar</button></p>
 </main>
 <script src="xlsx.full.min.js"></script>
-<script src="nucleo.js"></script>
+<script src="nucleo.js?v=3"></script>
 <script src="cripto.js"></script>
 <script>
 (function () {
   'use strict';
   var N = window.Nucleo;
   var C = window.Cripto;
-  var estado = { estoqueLinhas: null, listaLinhas: null, origemEstoque: '', origemLista: '', colunaProduto: '', colunaQtd: '', dataPlanilha: null, anterior: null, avisosLeitura: [], apelidos: {},
+  var estado = { estoqueLinhas: null, listaLinhas: null, origemEstoque: '', origemLista: '', candidatasLista: [], avisoAbas: '', colunaProduto: '', colunaQtd: '', dataPlanilha: null, anterior: null, avisosLeitura: [], apelidos: {},
     env: null, protegidoAntes: false, publicadoExiste: false, admin: null, trocandoAdmin: false, aparelhos: [], nPublicados: 0, esqueci: false, bloqueio: false };
 
   function $(id) { return document.getElementById(id); }
@@ -267,10 +268,26 @@ ol.passos li{margin:4px 0}
       }
       var l = tentarLista(aba);
       if (l && l.rows.length) {
-        estado.listaLinhas = l.rows;
-        estado.origemLista = aba.arquivo + ' (aba ' + aba.aba + ')';
+        estado.candidatasLista = estado.candidatasLista.filter(function (x) { return !(x.arquivo === aba.arquivo && x.aba === aba.aba); });
+        estado.candidatasLista.push({ arquivo: aba.arquivo, aba: aba.aba, rows: l.rows, sig: JSON.stringify(N.lerLista(l.rows)) });
       }
     });
+    escolherLista();
+  }
+
+  /* Se houver mais de uma aba com cara de Lista, vale a aba chamada "Lista". Sem ela, vale a última. */
+  function escolherLista() {
+    var c = estado.candidatasLista;
+    estado.avisoAbas = '';
+    if (!c.length) return;
+    var esc = null;
+    c.forEach(function (x) { if (N.norm(x.aba) === 'LISTA') esc = x; });
+    if (!esc) esc = c[c.length - 1];
+    estado.listaLinhas = esc.rows;
+    estado.origemLista = esc.arquivo + ' (aba ' + esc.aba + ')';
+    var difs = c.filter(function (x) { return x !== esc && x.sig !== esc.sig; })
+      .map(function (x) { return 'aba ' + x.aba; });
+    if (difs.length) estado.avisoAbas = 'Achei mais de uma aba com Lista e elas são diferentes (' + difs.join(', ') + '). Usei a aba ' + esc.aba + '. Se a certa for outra, apague ou renomeie a que não vale.';
   }
 
   function dadosFinais() {
@@ -312,7 +329,7 @@ ol.passos li{margin:4px 0}
       var sel = document.createElement('select');
       sel.style.cssText = 'height:38px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;padding:0 8px';
       sel.setAttribute('aria-label', 'Nome na Lista para ' + nome);
-      sel.appendChild(new Option('Nenhum (deixar sem local)', ''));
+      sel.appendChild(new Option('Nenhum (só depósito)', ''));
       var modelo = N.norm(nome.split(' ')[0]);
       var ord = orfas.slice().sort(function (a, b) {
         var pa = N.norm(a.split(' ')[0]) === modelo ? 0 : 1, pb = N.norm(b.split(' ')[0]) === modelo ? 0 : 1;
@@ -383,12 +400,12 @@ ol.passos li{margin:4px 0}
     var t = N.totais(j.modelos);
     var fora = 0;
     finais.estoque.forEach(function (e) { fora += e.f || 0; });
-    var comLoc = j.modelos.filter(function (m) { return m.locais.length; }).length;
 
     var g = el('div', 'grid');
     g.appendChild(num(t.modelos, 'modelos e cores'));
-    g.appendChild(num(t.pares, 'pares (37 a 44)'));
-    g.appendChild(num(comLoc + ' de ' + t.modelos, 'com local na Lista'));
+    g.appendChild(num(t.sistema, 'pares no sistema (37 a 44)'));
+    g.appendChild(num(t.loja, 'na loja (pelo mapa)'));
+    g.appendChild(num(t.dep, 'no depósito'));
     box.appendChild(g);
 
     var ok = [];
@@ -399,19 +416,31 @@ ol.passos li{margin:4px 0}
     var ant = estado.anterior;
     if (ant && estado.estoqueLinhas) {
       var ta = N.totais(N.juntar(ant.estoque, ant.lista).modelos);
-      ok.push('Antes: ' + ta.pares + ' pares em ' + ta.modelos + ' modelos. Agora: ' + t.pares + ' pares em ' + t.modelos + ' modelos.');
+      ok.push('Antes: ' + ta.sistema + ' pares em ' + ta.modelos + ' modelos. Agora: ' + t.sistema + ' pares em ' + t.modelos + ' modelos.');
     }
+    var soDeposito = j.modelos.filter(function (m) { return m.total > 0 && m.lojaTotal === 0; }).length;
+    ok.push('Mapa da loja: ' + t.loja + ' pares aparecem como "na loja" e ' + t.dep + ' como "no depósito". ' + soDeposito + ' de ' + t.modelos + ' modelos e cores não têm nenhum par exposto (só depósito).');
+    if (t.loja + t.dep !== t.sistema) ok.push('O mapa e o sistema não batem em ' + Math.abs(t.loja + t.dep - t.sistema) + ' pares. Isso é normal no começo; o site mostra o que o mapa diz.');
     box.appendChild(lista('Leitura', ok, 'ok'));
 
     var atencao = [];
-    if (estado.descricao) atencao.push('Não achei a coluna "Produto" e usei "' + estado.colunaProduto + '". Se algum nome do sistema for diferente do nome da Lista, ele aparece em "Estão na Lista mas não achei no estoque" ou em "sem local".');
-    var semLocal = j.modelos.filter(function (m) { return !m.locais.length && m.total > 0; }).map(function (m) { return m.nome; });
-    if (semLocal.length) atencao.push('Com estoque mas sem local na Lista: ' + semLocal.join(', ') + '.');
+    if (estado.descricao) atencao.push('Não achei a coluna "Produto" e usei "' + estado.colunaProduto + '". Se algum nome do sistema for diferente do nome da Lista, ele aparece em "Estão na Lista mas não achei no estoque".');
+    var semLocal = j.modelos.filter(function (m) { return !m.naLista && m.total > 0; }).map(function (m) { return m.nome; });
+    if (estado.avisoAbas) atencao.push(estado.avisoAbas);
     if (j.listaSemEstoque.length) atencao.push('Estão na Lista mas não achei no estoque (nome diferente ou sem calçado): ' + j.listaSemEstoque.join(', ') + '.');
+    var excesso = [];
+    j.modelos.forEach(function (m) {
+      m.excesso.forEach(function (x) {
+        excesso.push(m.nome + ' ' + x.tam + ' (' + x.locais.join(', ') + '): Lista ' + x.pedido + ', sistema ' + x.estoque);
+      });
+    });
+    if (excesso.length) atencao.push('A Lista tem mais pares do que o sistema (' + excesso.length + (excesso.length === 1 ? ' caso' : ' casos') + '). Nada trava: o site mostra o que a Lista diz. Se o sistema está atrasado, deixe como está; se o par foi vendido, tire ou troque o tamanho na Lista: ' + excesso.join('; ') + '.');
+    var semTam = finais.lista.filter(function (r) { return !N.lerTamanhos(r[2]).length; }).map(function (r) { return (r[0] + ' ' + r[1]).trim() + ' (' + (r[2] || 'vazio') + ')'; });
+    if (semTam.length) atencao.push('Linhas da Lista sem tamanho que eu entenda (use por exemplo 40, 42 ou 40x2): ' + semTam.join(', ') + '.');
     if (fora > 0) atencao.push(fora + ' par(es) em tamanhos fora de 37 a 44. Eles não aparecem na consulta.');
     if (ant && estado.estoqueLinhas) {
       var tb = N.totais(N.juntar(ant.estoque, ant.lista).modelos);
-      if (tb.pares > 0 && Math.abs(t.pares - tb.pares) / tb.pares > 0.4) atencao.push('O total de pares mudou mais de 40%. Confira se é o arquivo certo.');
+      if (tb.sistema > 0 && Math.abs(t.sistema - tb.sistema) / tb.sistema > 0.4) atencao.push('O total de pares mudou mais de 40%. Confira se é o arquivo certo.');
     }
     if (estado.estoqueLinhas && semLocal.length && j.listaSemEstoque.length) box.appendChild(cartaoApelidos(semLocal, j.listaSemEstoque));
     if (atencao.length) box.appendChild(lista('Atenção', atencao, 'warn'));
@@ -752,7 +781,7 @@ ol.passos li{margin:4px 0}
   });
 
   $('limpar').addEventListener('click', function () {
-    estado.estoqueLinhas = null; estado.listaLinhas = null; estado.origemEstoque = ''; estado.origemLista = '';
+    estado.estoqueLinhas = null; estado.listaLinhas = null; estado.origemEstoque = ''; estado.origemLista = ''; estado.candidatasLista = []; estado.avisoAbas = '';
     estado.dataPlanilha = null; estado.avisosLeitura = []; $('data').value = '';
     estado.apelidos = (estado.anterior && estado.anterior.apelidos) ? JSON.parse(JSON.stringify(estado.anterior.apelidos)) : {};
     atualizarTela();

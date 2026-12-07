@@ -64,16 +64,46 @@
     return out;
   }
 
-  /* estoque (de agruparEstoque) + lista (de lerLista) -> modelos com os locais de cada um */
+  function tamanhoValido(n) { return n >= 33 && n <= 48; }
+
+  /* "40, 42x2, 2x43" -> [{tam:40,q:1},{tam:42,q:2},{tam:43,q:2}]
+     Sem "x", vale 1 par. Número que não parece tamanho de calçado (33 a 48) é ignorado. */
+  function lerTamanhos(txt) {
+    var s = String(txt == null ? '' : txt).toLowerCase()
+      .replace(/[×*]/g, 'x').replace(/\s*x\s*/g, 'x');
+    var out = [];
+    s.split(/[^0-9x]+/).forEach(function (tk) {
+      if (!tk) return;
+      var tam, q, m = /^(\d{1,3})$/.exec(tk);
+      if (m) { tam = Number(m[1]); q = 1; }
+      else {
+        m = /^(\d{1,3})x(\d{1,3})$/.exec(tk);
+        if (!m) return;
+        var a = Number(m[1]), b = Number(m[2]);
+        if (tamanhoValido(a) && !tamanhoValido(b)) { tam = a; q = b; }
+        else if (tamanhoValido(b) && !tamanhoValido(a)) { tam = b; q = a; }
+        else return;
+      }
+      if (tamanhoValido(tam) && q > 0) out.push({ tam: tam, q: q });
+    });
+    return out;
+  }
+
+  /* estoque (de agruparEstoque) + lista (de lerLista) -> modelos.
+     A Lista é o mapa do que está exposto na loja (padrão: 1 par por tamanho listado; "40x2" = 2 pares).
+     O mapa vale mais que o sistema: na loja = o que a Lista diz; depósito = o que o sistema tem a mais que o mapa
+     (nunca negativo); total mostrado = loja + depósito. Se a Lista tem mais pares que o sistema, isso só vira aviso. */
   function juntar(estoque, lista) {
-    var locs = new Map();
+    var pedidos = new Map();
     lista.forEach(function (r) {
       var k = norm(r[0] + ' ' + r[1]);
-      if (!locs.has(k)) locs.set(k, []);
-      locs.get(k).push({
-        local: r[3],
-        txt: r[2],
-        tams: (r[2].match(/[0-9]+/g) || []).map(Number)
+      var arr = pedidos.get(k);
+      if (!arr) { arr = []; pedidos.set(k, arr); }
+      lerTamanhos(r[2]).forEach(function (x) {
+        var ln = norm(r[3]);
+        var igual = arr.filter(function (y) { return y.tam === x.tam && y.ln === ln; })[0];
+        if (igual) igual.q = Math.max(igual.q, x.q);   /* linha repetida não soma */
+        else arr.push({ local: r[3], ln: ln, tam: x.tam, q: x.q });
       });
     });
     var chaves = new Set();
@@ -82,16 +112,60 @@
       chaves.add(key);
       var partes = e.n.split(' ');
       var total = 0;
-      e.t.forEach(function (q) { total += q; });
+      var pe = pedidos.get(key) || [];
+      var loja = [], dep = [], tef = [], sis = [], porTam = [], excesso = [], lojaTotal = 0, depTotal = 0, totalSis = 0;
+      TAMANHOS.forEach(function (tam, i) {
+        var pedido = 0, lst = [], nomes = [];
+        pe.forEach(function (c) {
+          if (c.tam !== tam) return;
+          pedido += c.q;
+          nomes.push(c.local);
+          lst.push({ local: c.local, q: c.q });
+        });
+        var sistema = e.t[i];
+        var d = Math.max(0, sistema - pedido);
+        loja.push(pedido);
+        dep.push(d);
+        sis.push(sistema);
+        tef.push(pedido + d);
+        porTam.push(lst);
+        lojaTotal += pedido; depTotal += d; totalSis += sistema;
+        if (pedido > sistema) excesso.push({ tam: tam, pedido: pedido, estoque: sistema, locais: nomes });
+      });
+      total = lojaTotal + depTotal;
+      /* um chip por local, na ordem em que aparecem na Lista */
+      var locais = [], idx = {};
+      pe.forEach(function (c) {
+        if (idx[c.ln] === undefined) { idx[c.ln] = locais.length; locais.push({ local: c.local, tams: [], qs: [] }); }
+      });
+      TAMANHOS.forEach(function (tam, i) {
+        porTam[i].forEach(function (x) {
+          var l = locais[idx[norm(x.local)]];
+          l.tams.push(tam); l.qs.push(x.q);
+        });
+      });
+      locais = locais.filter(function (l) { return l.tams.length; });
+      locais.forEach(function (l) {
+        l.txt = l.tams.map(function (t, j) { return l.qs[j] > 1 ? t + '×' + l.qs[j] : String(t); }).join(', ');
+      });
       return {
         key: key,
         nome: e.n,
         modelo: partes[0],
         cor: partes.slice(1).join(' '),
-        t: e.t,
+        t: tef,
+        sis: sis,
         total: total,
+        totalSis: totalSis,
         fora: e.f || 0,
-        locais: locs.get(key) || []
+        naLista: pe.length > 0,
+        loja: loja,
+        dep: dep,
+        porTam: porTam,
+        lojaTotal: lojaTotal,
+        depTotal: depTotal,
+        excesso: excesso,
+        locais: locais
       };
     });
     var semEstoque = [];
@@ -103,16 +177,22 @@
     return { modelos: modelos, listaSemEstoque: semEstoque };
   }
 
+  /* situação de um tamanho: {total, loja, dep, locais:[{local,q}]} */
+  function situacao(m, tam) {
+    var i = TAMANHOS.indexOf(tam);
+    if (i < 0) return { total: 0, sis: 0, dif: 0, loja: 0, dep: 0, locais: [] };
+    return { total: m.t[i], sis: m.sis[i], dif: Math.max(0, m.loja[i] - m.sis[i]), loja: m.loja[i], dep: m.dep[i], locais: m.porTam[i] };
+  }
+
   /* locais onde está o tamanho pedido (texto) */
   function localDoTamanho(m, tam) {
-    return m.locais.filter(function (l) { return l.tams.indexOf(tam) >= 0; })
-      .map(function (l) { return l.local; }).join(' · ');
+    return situacao(m, tam).locais.map(function (l) { return l.local; }).join(' · ');
   }
 
   function totais(modelos) {
-    var pares = 0;
-    modelos.forEach(function (m) { pares += m.total; });
-    return { pares: pares, modelos: modelos.length };
+    var pares = 0, loja = 0, dep = 0, sistema = 0;
+    modelos.forEach(function (m) { pares += m.total; loja += m.lojaTotal; dep += m.depTotal; sistema += m.totalSis; });
+    return { pares: pares, sistema: sistema, loja: loja, dep: dep, modelos: modelos.length };
   }
 
   /* iso 'AAAA-MM-DD'; hoje: Date. Devolve {nivel:'ok'|'bad'|'warn', texto} */
@@ -132,6 +212,7 @@
   var api = {
     TAMANHOS: TAMANHOS, norm: norm, texto: texto, numero: numero,
     agruparEstoque: agruparEstoque, lerLista: lerLista, juntar: juntar,
+    lerTamanhos: lerTamanhos, situacao: situacao,
     localDoTamanho: localDoTamanho, totais: totais, statusData: statusData
   };
   root.Nucleo = api;
