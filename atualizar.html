@@ -151,7 +151,7 @@ ol.passos li{margin:4px 0}
   <p style="margin-top:28px"><button class="s" id="limpar" type="button" hidden>Recomeçar</button></p>
 </main>
 <script src="xlsx.full.min.js"></script>
-<script src="nucleo.js?v=3"></script>
+<script src="nucleo.js?v=4"></script>
 <script src="cripto.js"></script>
 <script>
 (function () {
@@ -419,8 +419,20 @@ ol.passos li{margin:4px 0}
       ok.push('Antes: ' + ta.sistema + ' pares em ' + ta.modelos + ' modelos. Agora: ' + t.sistema + ' pares em ' + t.modelos + ' modelos.');
     }
     var soDeposito = j.modelos.filter(function (m) { return m.total > 0 && m.lojaTotal === 0; }).length;
-    ok.push('Mapa da loja: ' + t.loja + ' pares aparecem como "na loja" e ' + t.dep + ' como "no depósito". ' + soDeposito + ' de ' + t.modelos + ' modelos e cores não têm nenhum par exposto (só depósito).');
-    if (t.loja + t.dep !== t.sistema) ok.push('O mapa e o sistema não batem em ' + Math.abs(t.loja + t.dep - t.sistema) + ' pares. Isso é normal no começo; o site mostra o que o mapa diz.');
+    var viaMapaDep = 0;
+    j.modelos.forEach(function (m) { m.depMapa.forEach(function (q) { viaMapaDep += q; }); });
+    ok.push('Mapa de locais: ' + t.loja + ' pares aparecem como "na loja" e ' + t.dep + ' como "no depósito" (' + viaMapaDep + ' deles com o local de depósito escrito na Lista). ' + soDeposito + ' de ' + t.modelos + ' modelos e cores não têm nenhum par exposto (só depósito).');
+    var porTipo = { loja: {}, dep: {}, dev: {} };
+    finais.lista.forEach(function (r) { if (N.lerTamanhos(r[2]).length || r[2] === '') porTipo[N.tipoLocal(r[3])][N.norm(r[3])] = r[3]; });
+    function nomesDe(o) { return Object.keys(o).sort().map(function (k) { return o[k]; }); }
+    var lojaNomes = nomesDe(porTipo.loja), depNomes = nomesDe(porTipo.dep), devNomes = nomesDe(porTipo.dev);
+    ok.push('Locais lidos. Loja (' + lojaNomes.length + '): ' + (lojaNomes.join(', ') || 'nenhum') + '. Depósito, entrega no dia seguinte: ' + (depNomes.join(', ') || 'nenhum') + '. Devolver: ' + (devNomes.join(', ') || 'nenhum') + '. Se aparecer um local com erro de digitação, ele entra como local da loja.');
+    if (t.dev > 0) {
+      var devLinhas = [];
+      j.modelos.forEach(function (m) { if (m.devTotal > 0) devLinhas.push(m.nome + ' (' + m.locaisDev.map(function (l) { return l.txt; }).join(', ') + ')'); });
+      ok.push(t.dev + (t.dev === 1 ? ' par separado' : ' pares separados') + ' para devolver: ficam fora da conta e o vendedor não os oferece. ' + devLinhas.join('; ') + '.');
+    }
+    if (t.loja + t.dep + t.dev !== t.sistema) ok.push('O mapa e o sistema não batem em ' + Math.abs(t.loja + t.dep + t.dev - t.sistema) + ' pares. Isso é normal no começo; o site mostra o que o mapa diz.');
     box.appendChild(lista('Leitura', ok, 'ok'));
 
     var atencao = [];

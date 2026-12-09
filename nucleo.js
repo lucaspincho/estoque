@@ -89,21 +89,58 @@
     return out;
   }
 
+  /* Tipo do local, pelo nome: 'dep' = depósito (fora da loja, entrega no dia seguinte),
+     'dev' = separado para devolver (não conta como disponível), 'loja' = qualquer outro. */
+  var DEPOSITOS = ['PAIVA', 'APTO', 'DEPOSITO'];
+  function tipoLocal(local) {
+    var n = norm(local);
+    if (/^DEVOL/.test(n)) return 'dev';
+    for (var i = 0; i < DEPOSITOS.length; i++) {
+      if (n === DEPOSITOS[i] || n.indexOf(DEPOSITOS[i] + ' ') === 0) return 'dep';
+    }
+    return 'loja';
+  }
+
+  /* um chip por local, na ordem em que aparecem na Lista: [{local, tams, qs, txt}] */
+  function montarChips(entradas, porTam) {
+    var chips = [], idx = {};
+    entradas.forEach(function (c) {
+      if (idx[c.ln] === undefined) { idx[c.ln] = chips.length; chips.push({ local: c.local, tams: [], qs: [] }); }
+    });
+    TAMANHOS.forEach(function (tam, i) {
+      porTam[i].forEach(function (x) {
+        var l = chips[idx[norm(x.local)]];
+        l.tams.push(tam); l.qs.push(x.q);
+      });
+    });
+    chips = chips.filter(function (l) { return l.tams.length; });
+    chips.forEach(function (l) {
+      l.txt = l.tams.map(function (t, j) { return l.qs[j] > 1 ? t + '×' + l.qs[j] : String(t); }).join(', ');
+    });
+    return chips;
+  }
+
   /* estoque (de agruparEstoque) + lista (de lerLista) -> modelos.
-     A Lista é o mapa do que está exposto na loja (padrão: 1 par por tamanho listado; "40x2" = 2 pares).
-     O mapa vale mais que o sistema: na loja = o que a Lista diz; depósito = o que o sistema tem a mais que o mapa
-     (nunca negativo); total mostrado = loja + depósito. Se a Lista tem mais pares que o sistema, isso só vira aviso. */
+     A Lista é o mapa de onde estão os pares (padrão: 1 par por tamanho listado; "40x2" = 2 pares).
+     O mapa vale mais que o sistema. Por tamanho:
+       na loja   = o que a Lista põe em locais da loja;
+       depósito  = o maior entre o que a Lista põe em PAIVA/APTO e o que o sistema tem a mais
+                   (sistema - loja - devolver), nunca negativo;
+       devolver  = pares em DEVOLVER/DEVOLUÇÃO: ficam fora da conta (ainda estão no sistema, mas não se vendem);
+       total mostrado = loja + depósito.
+     Se a Lista tem mais pares que o sistema, isso só vira aviso. */
   function juntar(estoque, lista) {
     var pedidos = new Map();
     lista.forEach(function (r) {
       var k = norm(r[0] + ' ' + r[1]);
       var arr = pedidos.get(k);
       if (!arr) { arr = []; pedidos.set(k, arr); }
+      var tipo = tipoLocal(r[3]);
       lerTamanhos(r[2]).forEach(function (x) {
         var ln = norm(r[3]);
         var igual = arr.filter(function (y) { return y.tam === x.tam && y.ln === ln; })[0];
         if (igual) igual.q = Math.max(igual.q, x.q);   /* linha repetida não soma */
-        else arr.push({ local: r[3], ln: ln, tam: x.tam, q: x.q });
+        else arr.push({ local: r[3], ln: ln, tipo: tipo, tam: x.tam, q: x.q });
       });
     });
     var chaves = new Set();
@@ -111,43 +148,32 @@
       var key = norm(e.n);
       chaves.add(key);
       var partes = e.n.split(' ');
-      var total = 0;
       var pe = pedidos.get(key) || [];
-      var loja = [], dep = [], tef = [], sis = [], porTam = [], excesso = [], lojaTotal = 0, depTotal = 0, totalSis = 0;
+      var loja = [], dep = [], dev = [], depMapa = [], tef = [], sis = [];
+      var porTam = [], porTamDep = [], porTamDev = [], excesso = [];
+      var lojaTotal = 0, depTotal = 0, devTotal = 0, totalSis = 0;
       TAMANHOS.forEach(function (tam, i) {
-        var pedido = 0, lst = [], nomes = [];
+        var L = 0, D = 0, R = 0, lst = [], lstDep = [], lstDev = [], nomes = [];
         pe.forEach(function (c) {
           if (c.tam !== tam) return;
-          pedido += c.q;
           nomes.push(c.local);
-          lst.push({ local: c.local, q: c.q });
+          if (c.tipo === 'dev') { R += c.q; lstDev.push({ local: c.local, q: c.q }); }
+          else if (c.tipo === 'dep') { D += c.q; lstDep.push({ local: c.local, q: c.q }); }
+          else { L += c.q; lst.push({ local: c.local, q: c.q }); }
         });
         var sistema = e.t[i];
-        var d = Math.max(0, sistema - pedido);
-        loja.push(pedido);
-        dep.push(d);
+        var d = Math.max(D, sistema - L - R, 0);
+        loja.push(L); dep.push(d); dev.push(R); depMapa.push(D);
         sis.push(sistema);
-        tef.push(pedido + d);
-        porTam.push(lst);
-        lojaTotal += pedido; depTotal += d; totalSis += sistema;
-        if (pedido > sistema) excesso.push({ tam: tam, pedido: pedido, estoque: sistema, locais: nomes });
+        tef.push(L + d);
+        porTam.push(lst); porTamDep.push(lstDep); porTamDev.push(lstDev);
+        lojaTotal += L; depTotal += d; devTotal += R; totalSis += sistema;
+        if (L + D + R > sistema) excesso.push({ tam: tam, pedido: L + D + R, estoque: sistema, locais: nomes });
       });
-      total = lojaTotal + depTotal;
-      /* um chip por local, na ordem em que aparecem na Lista */
-      var locais = [], idx = {};
-      pe.forEach(function (c) {
-        if (idx[c.ln] === undefined) { idx[c.ln] = locais.length; locais.push({ local: c.local, tams: [], qs: [] }); }
-      });
-      TAMANHOS.forEach(function (tam, i) {
-        porTam[i].forEach(function (x) {
-          var l = locais[idx[norm(x.local)]];
-          l.tams.push(tam); l.qs.push(x.q);
-        });
-      });
-      locais = locais.filter(function (l) { return l.tams.length; });
-      locais.forEach(function (l) {
-        l.txt = l.tams.map(function (t, j) { return l.qs[j] > 1 ? t + '×' + l.qs[j] : String(t); }).join(', ');
-      });
+      var total = lojaTotal + depTotal;
+      var lojaEnt = pe.filter(function (c) { return c.tipo === 'loja'; });
+      var depEnt = pe.filter(function (c) { return c.tipo === 'dep'; });
+      var devEnt = pe.filter(function (c) { return c.tipo === 'dev'; });
       return {
         key: key,
         nome: e.n,
@@ -161,11 +187,18 @@
         naLista: pe.length > 0,
         loja: loja,
         dep: dep,
+        dev: dev,
+        depMapa: depMapa,
         porTam: porTam,
+        porTamDep: porTamDep,
+        porTamDev: porTamDev,
         lojaTotal: lojaTotal,
         depTotal: depTotal,
+        devTotal: devTotal,
         excesso: excesso,
-        locais: locais
+        locais: montarChips(lojaEnt, porTam),
+        locaisDep: montarChips(depEnt, porTamDep),
+        locaisDev: montarChips(devEnt, porTamDev)
       };
     });
     var semEstoque = [];
@@ -177,11 +210,16 @@
     return { modelos: modelos, listaSemEstoque: semEstoque };
   }
 
-  /* situação de um tamanho: {total, loja, dep, locais:[{local,q}]} */
+  /* situação de um tamanho: {total, sis, dif, loja, dep, devolver, depMapa, locais, locaisDep, locaisDev} */
   function situacao(m, tam) {
     var i = TAMANHOS.indexOf(tam);
-    if (i < 0) return { total: 0, sis: 0, dif: 0, loja: 0, dep: 0, locais: [] };
-    return { total: m.t[i], sis: m.sis[i], dif: Math.max(0, m.loja[i] - m.sis[i]), loja: m.loja[i], dep: m.dep[i], locais: m.porTam[i] };
+    if (i < 0) return { total: 0, sis: 0, dif: 0, loja: 0, dep: 0, devolver: 0, depMapa: 0, locais: [], locaisDep: [], locaisDev: [] };
+    return {
+      total: m.t[i], sis: m.sis[i],
+      dif: Math.max(0, m.loja[i] + m.depMapa[i] + m.dev[i] - m.sis[i]),
+      loja: m.loja[i], dep: m.dep[i], devolver: m.dev[i], depMapa: m.depMapa[i],
+      locais: m.porTam[i], locaisDep: m.porTamDep[i], locaisDev: m.porTamDev[i]
+    };
   }
 
   /* locais onde está o tamanho pedido (texto) */
@@ -190,9 +228,9 @@
   }
 
   function totais(modelos) {
-    var pares = 0, loja = 0, dep = 0, sistema = 0;
-    modelos.forEach(function (m) { pares += m.total; loja += m.lojaTotal; dep += m.depTotal; sistema += m.totalSis; });
-    return { pares: pares, sistema: sistema, loja: loja, dep: dep, modelos: modelos.length };
+    var pares = 0, loja = 0, dep = 0, dev = 0, sistema = 0;
+    modelos.forEach(function (m) { pares += m.total; loja += m.lojaTotal; dep += m.depTotal; dev += m.devTotal; sistema += m.totalSis; });
+    return { pares: pares, sistema: sistema, loja: loja, dep: dep, dev: dev, modelos: modelos.length };
   }
 
   /* iso 'AAAA-MM-DD'; hoje: Date. Devolve {nivel:'ok'|'bad'|'warn', texto} */
@@ -212,7 +250,7 @@
   var api = {
     TAMANHOS: TAMANHOS, norm: norm, texto: texto, numero: numero,
     agruparEstoque: agruparEstoque, lerLista: lerLista, juntar: juntar,
-    lerTamanhos: lerTamanhos, situacao: situacao,
+    lerTamanhos: lerTamanhos, situacao: situacao, tipoLocal: tipoLocal,
     localDoTamanho: localDoTamanho, totais: totais, statusData: statusData
   };
   root.Nucleo = api;

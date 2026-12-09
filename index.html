@@ -80,6 +80,9 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-
 .lc.duda{background:color-mix(in srgb,#7c5cbf 22%,transparent)}
 .lc.prat{background:color-mix(in srgb,#2a9d8f 24%,transparent)}
 .depnote{margin-top:12px;font-size:13px;color:var(--muted)}
+.loc.dloc{margin-top:8px}
+.loc .rot{font-size:12px;color:var(--muted);font-weight:600}
+.lc.dep{background:transparent;border:1.5px dashed var(--line);padding:3.5px 9px;font-weight:600}
 .vazio{grid-column:1/-1;text-align:center;padding:48px 16px;color:var(--muted);font-size:16px}
 .vazio b{display:block;color:var(--fg);font-size:18px;margin-bottom:6px}
 .vazio button{margin-top:14px}
@@ -163,10 +166,10 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-
     <span class="dl"><i class="dt on"></i>par na loja</span>
     <span class="dl"><i class="dt"></i>par no depósito</span>
   </div>
-  <p class="cs-note">Estoque do último relatório do sistema: vendas feitas depois dele não estão descontadas. O "na loja" segue o mapa de locais, que vale mais que o sistema, e pode estar um pouco atrasado.</p>
+  <p class="cs-note">Estoque do último relatório do sistema: vendas feitas depois dele não estão descontadas. O "na loja" e o "no depósito" seguem o mapa de locais, que vale mais que o sistema, e podem estar um pouco atrasados.</p>
   <noscript><p class="cs-note">Ative o JavaScript do navegador para usar a consulta.</p></noscript>
 </div>
-<script src="nucleo.js?v=3"></script>
+<script src="nucleo.js?v=4"></script>
 <script src="cripto.js"></script>
 <script>
 (function () {
@@ -211,8 +214,8 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-
     return r;
   }
 
-  function chipLocal(l) {
-    var c = el('span', 'lc');
+  function chipLocal(l, dep) {
+    var c = el('span', 'lc' + (dep ? ' dep' : ''));
     var code = N.norm(l.local);
     if (code.indexOf('CHAO') === 0) c.classList.add('chao');
     if (code.indexOf('DUDA') === 0) c.classList.add('duda');
@@ -278,8 +281,12 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-
       var f = el('div', 'focus');
       f.appendChild(el('div', 'f1', 'Tamanho ' + state.size + ' · ' + (sit.total ? pares(sit.total) : 'sem estoque')));
       if (sit.loja > 0) f.appendChild(linhaFoco(true, sit.loja + ' na loja', descLocais(sit.locais)));
-      if (sit.dep > 0) f.appendChild(linhaFoco(false, sit.dep + ' no depósito', 'entrega no dia seguinte'));
-      if (sit.dif > 0) f.appendChild(el('div', 'f3', 'O sistema mostra ' + sit.sis + ' ' + (sit.sis === 1 ? 'par' : 'pares') + ' neste tamanho. Vale o mapa da loja; confira o par.'));
+      if (sit.dep > 0) {
+        var onde = sit.locaisDep.map(function (x) { return x.local; }).join(' · ');
+        f.appendChild(linhaFoco(false, sit.dep + ' no depósito', (onde ? onde + ' · ' : '') + 'entrega no dia seguinte'));
+      }
+      if (sit.devolver > 0) f.appendChild(el('div', 'f3', pares(sit.devolver) + ' separado' + (sit.devolver === 1 ? '' : 's') + ' para devolver: não conta para venda.'));
+      if (sit.dif > 0 && (sit.loja + sit.depMapa) > 0) f.appendChild(el('div', 'f3', 'O sistema mostra ' + sit.sis + ' ' + (sit.sis === 1 ? 'par' : 'pares') + ' neste tamanho. Vale o mapa de locais; confira o par.'));
       a.appendChild(f);
     }
     if (m.locais.length) {
@@ -289,6 +296,12 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-
       a.appendChild(lo);
     } else if (m.total > 0) {
       a.appendChild(el('div', 'depnote', 'Nada exposto na loja: tudo no depósito (entrega no dia seguinte)'));
+    }
+    if (m.locaisDep.length) {
+      var dl = el('div', 'loc dloc');
+      dl.appendChild(el('span', 'rot', 'Depósito'));
+      m.locaisDep.forEach(function (l3) { dl.appendChild(chipLocal(l3, true)); });
+      a.appendChild(dl);
     }
     return a;
   }
